@@ -49,6 +49,7 @@ woo-headless/
         loading.tsx             Category listing skeleton
     product/
       [slug]/
+        layout.tsx              Resolves the product before streaming so a miss is a real 404
         page.tsx                Product detail (server component, on-demand ISR)
         loading.tsx             Detail skeleton
     cart/
