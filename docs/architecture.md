@@ -173,13 +173,15 @@ CartItem {
   name: string
   priceAtAdd: string         // captured numeric price when added
   image: { src: string; alt: string } | null
-  quantity: number           // integer >= 1
+  quantity: number           // integer, 1 to 99 (MAX_LINE_QUANTITY)
 }
 
 Cart {
   items: CartItem[]
 }
 ```
+
+The persisted copy is untrusted: on rehydration `sanitizeCartItems()` in `lib/cart/validate.ts` drops lines that cannot be read, clamps quantities, merges repeated product ids and replaces images that are not https or root-relative with the placeholder.
 
 Derived (in `lib/cart/selectors.ts`): `itemCount`, `subtotal`, per-line `lineTotal`. Prices shown in the cart are re-validated against fresh catalog data when available; `priceAtAdd` is a fallback for display only. Authoritative pricing and totals are computed by WooCommerce at checkout.
 
