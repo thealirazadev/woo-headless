@@ -104,4 +104,19 @@ describe('CategoryPage', () => {
     ).rejects.toThrow('NEXT_NOT_FOUND');
     expect(getCategoryBySlug).not.toHaveBeenCalled();
   });
+
+  it('resolves a non-ASCII category slug and keeps it in the pagination links', async () => {
+    vi.mocked(getCategoryBySlug).mockResolvedValue({ ...category, slug: '%d0%ba%d0%be%d1%84%d0%b5' });
+    vi.mocked(getProducts).mockResolvedValue({ items: [product], total: 30, totalPages: 3 });
+
+    const element = await CategoryPage({
+      params: Promise.resolve({ slug: 'кофе' }),
+      searchParams: Promise.resolve({}),
+    });
+    render(element);
+
+    expect(getCategoryBySlug).toHaveBeenCalledWith('%d0%ba%d0%be%d1%84%d0%b5');
+    const next = screen.getByRole('link', { name: /next/i });
+    expect(next.getAttribute('href')).toContain('/category/%d0%ba%d0%be%d1%84%d0%b5');
+  });
 });
