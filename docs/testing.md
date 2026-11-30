@@ -8,7 +8,7 @@ Build and tests must pass before any feature is marked done. Keep tests fast and
 Use Vitest (+ React Testing Library + jsdom for components). Cover:
 
 - **Mappers (`lib/woocommerce/map.ts`):** raw `WcProduct`/`WcCategory` -> `Product`/`Category`, including missing images (placeholder), missing sale price, and stock status mapping.
-- **Client error mapping (`lib/woocommerce/client.ts`):** timeout -> `code: 'timeout'`; `401/403` -> misconfiguration; `404` surfaced for `notFound()`; `429/5xx` -> retryable. Mock `fetch`; assert no secret is written into logged output.
+- **Client error mapping (`lib/woocommerce/client.ts`):** timeout -> `code: 'timeout'`; `401/403` -> misconfiguration; `404` surfaced for `notFound()`; `429/5xx` -> retryable, retried once (Retry-After honoured up to 2 s; timeouts, 401/403, 404 and 501 not retried); a 200 with a non-JSON body -> `invalid_response`. Mock `fetch`; assert no secret is written into logged output.
 - **Cart store (`lib/cart/store.ts`) and selectors:** add/update/remove/clear; quantity clamping (integer, min 1); subtotal and item count math; persistence key.
 - **Checkout URL (`lib/cart/checkout.ts`):** correct base + items; no consumer key/secret in the URL.
 - **Components:** `ProductCard` (renders name/price, long-title clamp, out-of-stock disables add), `Pagination` (page bounds), `EmptyState` variants, `Button` states (disabled/loading `aria` attributes).
