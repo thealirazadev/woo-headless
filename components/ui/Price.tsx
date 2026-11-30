@@ -10,20 +10,25 @@ interface PriceProps {
   className?: string;
 }
 
-/** Renders the current price, plus a struck-through regular price when the item is on sale. */
+/**
+ * Renders the current price, plus a struck-through regular price when the item is on sale.
+ * Renders nothing for a product without a price (WooCommerce sends an empty string).
+ */
 export function Price({
   price,
   regularPrice,
   onSale,
   from = false,
   className = '',
-}: PriceProps): ReactElement {
-  const showRegular = onSale && regularPrice && regularPrice !== price;
+}: PriceProps): ReactElement | null {
+  const formatted = formatPrice(price);
+  if (!formatted) return null;
+  const showRegular = onSale && regularPrice && regularPrice !== price && formatPrice(regularPrice);
 
   return (
     <span className={`inline-flex items-baseline gap-2 ${className}`.trim()}>
       <span className="text-base font-bold tabular-nums text-fg">
-        {from ? `From ${formatPrice(price)}` : formatPrice(price)}
+        {from ? `From ${formatted}` : formatted}
       </span>
       {showRegular ? (
         <span className="text-sm tabular-nums text-fg-muted line-through">
