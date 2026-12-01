@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 import { getPublicEnv } from '@/lib/env';
 import { getProductBySlug } from '@/lib/woocommerce/products';
 import { WooCommerceError } from '@/lib/woocommerce/client';
-import { isValidSlug } from '@/lib/slug';
+import { normalizeSlug } from '@/lib/slug';
 import type { Product } from '@/lib/types';
 import { Price } from '@/components/ui/Price';
 import { StockBadge } from '@/components/product/StockBadge';
@@ -41,8 +41,8 @@ async function loadProduct(slug: string): Promise<Product | null> {
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { storeName } = getPublicEnv();
-  const { slug } = await params;
-  if (!isValidSlug(slug)) return { title: storeName };
+  const slug = normalizeSlug((await params).slug);
+  if (!slug) return { title: storeName };
 
   const product = await loadProduct(slug);
   return { title: product ? `${product.name} | ${storeName}` : storeName };
@@ -51,8 +51,8 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 export default async function ProductPage({
   params,
 }: ProductPageProps): Promise<ReactElement> {
-  const { slug } = await params;
-  if (!isValidSlug(slug)) notFound();
+  const slug = normalizeSlug((await params).slug);
+  if (!slug) notFound();
 
   const product = await loadProduct(slug);
   if (!product) notFound();

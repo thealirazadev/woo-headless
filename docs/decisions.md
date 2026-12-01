@@ -102,8 +102,14 @@ to out of stock, the safe default.
 
 ## 10. Route input is validated before it reaches the API
 
-Product and category slugs must match `^[a-z0-9]+(?:-[a-z0-9]+)*$`; anything else is `notFound()`
-without a request. Page numbers parse to a positive integer and fall back to 1. A page past the end,
+Product and category slugs go through `normalizeSlug()` in `lib/slug.ts`, and anything it rejects
+is `notFound()` without a request. The first version only allowed `^[a-z0-9]+(?:-[a-z0-9]+)*$`,
+which is narrower than what WordPress stores: `sanitize_title` keeps underscores (`gift_cards`) and
+percent-encodes every non-ASCII byte (`Café` becomes `caf%c3%a9`, a Cyrillic or Arabic name is all
+octets). Those products and categories were unreachable, a silent 404 for any store with
+non-English names. The route param is now decoded, lowercased, and re-encoded with lowercase hex,
+so `caf%C3%A9`, `caf%c3%a9` and `café` all reach the API as the stored `caf%c3%a9`. Only octets
+0x80-0xFF are accepted, since WordPress never encodes ASCII, which keeps `%2f`, `%20` and `%00` out. Page numbers parse to a positive integer and fall back to 1. A page past the end,
 such as an old bookmark, re-fetches the last real page rather than showing an empty catalog. Search
 uses the WooCommerce `search` parameter through a plain GET form on `/?q=`, trimmed and capped at
 100 characters, and pagination keeps the query string.
