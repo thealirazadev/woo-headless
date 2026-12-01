@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { CartItem } from '@/lib/types';
+import { clampQuantity, sanitizeCartItems } from '@/lib/cart/validate';
 
 const CART_STORAGE_KEY = 'woo-headless-cart';
 
@@ -25,12 +26,6 @@ interface CartState {
   clear: () => void;
   openDrawer: () => void;
   closeDrawer: () => void;
-}
-
-/** Clamps a quantity to a positive integer, minimum 1. */
-function clampQuantity(quantity: number): number {
-  const rounded = Math.floor(quantity);
-  return Number.isFinite(rounded) && rounded > 0 ? rounded : 1;
 }
 
 /**
@@ -103,6 +98,12 @@ export const useCartStore = create<CartState>()(
       name: CART_STORAGE_KEY,
       storage: createJSONStorage(getCartStorage),
       partialize: (state) => ({ items: state.items }),
+      // The stored copy is outside our control (stale builds, hand edits, other scripts on
+      // the origin), so rebuild it instead of trusting its shape.
+      merge: (persisted, current) => ({
+        ...current,
+        items: sanitizeCartItems((persisted as { items?: unknown } | null)?.items),
+      }),
     },
   ),
 );
