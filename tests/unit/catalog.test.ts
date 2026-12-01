@@ -8,7 +8,11 @@ vi.mock('@/lib/woocommerce/client', async (importOriginal) => {
 
 import { wooGet, WooCommerceError } from '@/lib/woocommerce/client';
 import { getProductBySlug, getProducts } from '@/lib/woocommerce/products';
-import { getCategories, getCategoryBySlug } from '@/lib/woocommerce/categories';
+import {
+  getCategories,
+  getCategoryBySlug,
+  MAX_CATEGORY_PAGES,
+} from '@/lib/woocommerce/categories';
 
 const rawProduct: WcProduct = {
   id: 7,
@@ -24,7 +28,9 @@ function respond(data: unknown, total = 1, totalPages = 1) {
 }
 
 describe('getProducts', () => {
-  beforeEach(() => vi.mocked(wooGet).mockReset());
+  beforeEach(() => {
+    vi.mocked(wooGet).mockReset();
+  });
 
   it('requests published products and maps them with pagination totals', async () => {
     respond([rawProduct], 30, 3);
@@ -52,7 +58,9 @@ describe('getProducts', () => {
 });
 
 describe('getProductBySlug', () => {
-  beforeEach(() => vi.mocked(wooGet).mockReset());
+  beforeEach(() => {
+    vi.mocked(wooGet).mockReset();
+  });
 
   it('returns the first published match', async () => {
     respond([rawProduct]);
@@ -69,16 +77,90 @@ describe('getProductBySlug', () => {
 });
 
 describe('categories', () => {
-  beforeEach(() => vi.mocked(wooGet).mockReset());
+  beforeEach(() => {
+    vi.mocked(wooGet).mockReset();
+  });
 
   it('hides empty categories by default', async () => {
     respond([rawCategory]);
     const categories = await getCategories();
+    expect(wooGet).toHaveBeenCalledTimes(1);
     expect(wooGet).toHaveBeenCalledWith('/products/categories', {
       per_page: 100,
+      page: 1,
       hide_empty: true,
     });
     expect(categories[0]?.name).toBe('Mugs');
+  });
+
+  it('follows X-WP-TotalPages past the first 100 categories, in page order', async () => {
+    const pageOf = (page: number): WcCategory[] =>
+      Array.from({ length: page === 3 ? 5 : 100 }, (_, i) => ({
+        id: (page - 1) * 100 + i + 1,
+        name: `Category ${(page - 1) * 100 + i + 1}`,
+        slug: `category-${(page - 1) * 100 + i + 1}`,
+        count: 1,
+      }));
+    vi.mocked(wooGet).mockImplementation((async (
+      _path: string,
+      params: { page: number },
+    ) => ({ data: pageOf(params.page), total: 205, totalPages: 3 })) as never);
+
+    const categories = await getCategories(false);
+
+    expect(wooGet).toHaveBeenCalledTimes(3);
+    expect(wooGet).toHaveBeenNthCalledWith(3, '/products/categories', {
+      per_page: 100,
+      page: 3,
+      hide_empty: false,
+    });
+    expect(categories).toHaveLength(205);
+    expect(categories.map((c) => c.id)).toEqual(
+      Array.from({ length: 205 }, (_, i) => i + 1),
+    );
+  });
+
+  it('drops a category repeated across pages when the store changes mid-walk', async () => {
+    vi.mocked(wooGet)
+      .mockResolvedValueOnce({ data: [rawCategory], total: 2, totalPages: 2 } as never)
+      .mockResolvedValueOnce({
+        data: [rawCategory, { ...rawCategory, id: 4, slug: 'cups', name: 'Cups' }],
+        total: 2,
+        totalPages: 2,
+      } as never);
+
+    const categories = await getCategories();
+
+    expect(categories.map((c) => c.slug)).toEqual(['mugs', 'cups']);
+  });
+
+  it('stops at the page cap and logs that the list was truncated', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.mocked(wooGet).mockImplementation((async (
+      _path: string,
+      params: { page: number },
+    ) => ({
+      data: [{ ...rawCategory, id: params.page, slug: `c-${params.page}` }],
+      total: 5000,
+      totalPages: 50,
+    })) as never);
+
+    const categories = await getCategories();
+
+    expect(wooGet).toHaveBeenCalledTimes(MAX_CATEGORY_PAGES);
+    expect(categories).toHaveLength(MAX_CATEGORY_PAGES);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('woocommerce_categories_truncated'),
+    );
+    warn.mockRestore();
+  });
+
+  it('propagates a failure on a later page instead of returning a partial list', async () => {
+    vi.mocked(wooGet)
+      .mockResolvedValueOnce({ data: [rawCategory], total: 150, totalPages: 2 } as never)
+      .mockRejectedValueOnce(new WooCommerceError('down', 503, 'retryable'));
+
+    await expect(getCategories()).rejects.toMatchObject({ code: 'retryable' });
   });
 
   it('resolves a category by slug and throws not_found when missing', async () => {

@@ -52,6 +52,8 @@ Used by the categories index and to resolve a category slug to an id for filteri
 
 Query params used: `per_page` (default 100, capped), `hide_empty` (`true` to skip empty categories on the index), `slug` (to resolve one category).
 
+The API returns at most 100 categories per request, so the index reads `X-WP-TotalPages` from the first response and fetches the remaining pages (four at a time, capped at 20 pages, or 2,000 categories). A store that reports more pages than the cap gets a `woocommerce_categories_truncated` warning in the logs. A failure on any page fails the whole index rather than showing a silently partial list.
+
 Relevant response fields:
 
 ```
