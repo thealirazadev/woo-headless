@@ -82,7 +82,9 @@ HTML fields (`price_html`, `description`, `short_description`) are sanitized bef
 - Mitigations in this app:
   - Server-side fetching with **ISR/caching** (`next.revalidate`) drastically reduces call volume; identical catalog pages are served from cache between revalidations.
   - A per-request **timeout** (AbortController, ~8s) prevents hanging on a slow store.
-  - On `429`/`5xx`/timeout, render a retryable error state; do not hammer the API with automatic retries beyond a single optional retry with backoff.
+  - A network error, `429`, or `5xx` (except `501`) is retried **once** after a jittered backoff (150-300 ms), or after the server's `Retry-After` when that is 2 seconds or less. A longer `Retry-After` fails fast rather than holding the page render. Each retry logs a `woocommerce_retry` warning with the attempt number and delay.
+  - Timeouts are not retried (the attempt has already used its 8 s budget), and neither are `401`/`403`, `404`, or an unparseable body.
+  - If the retry also fails, render a retryable error state.
 
 ## Error and timeout handling -> UI state mapping
 
@@ -94,8 +96,9 @@ All handled centrally in `lib/woocommerce/client.ts`, which throws a typed `WooC
 | Timeout (~8s) | AbortController abort | `code: 'timeout'` | Error fallback + "Try again" |
 | `401` / `403` | status | `error` misconfiguration (redact keys) | Generic error (do not reveal auth issue to client) |
 | `404` (single product) | status | `warn` | App 404 page (`notFound()`) |
-| `429` | status | `warn` retryable | Retryable error state |
-| `5xx` | status | `error` | Retryable error state |
+| `429` | status | `warn` retryable (one retry first) | Retryable error state |
+| `5xx` | status | `warn` retryable | Retryable error state |
+| `200` with a non-JSON body (maintenance page, security challenge) | `response.json()` throws | `error` `code: 'invalid_response'` | Error fallback + "Try again" |
 | `200` with empty array | ok | `info` (optional) | Empty state (not an error) |
 | `200` with data | ok | `info` (optional, with durationMs) | Rendered content |
 

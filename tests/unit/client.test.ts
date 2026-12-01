@@ -129,4 +129,162 @@ describe('wooGet', () => {
     errorSpy.mockRestore();
     warnSpy.mockRestore();
   });
+
+  it('retries a 503 once and returns the second response', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 503, headers: headers({}), json: async () => ({}) })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: headers({ 'X-WP-Total': '1', 'X-WP-TotalPages': '1' }),
+        json: async () => [{ id: 7 }],
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { wooGet } = await import('@/lib/woocommerce/client');
+    const result = await wooGet('/products');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.data).toEqual([{ id: 7 }]);
+  });
+
+  it('gives up after one retry', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue({ ok: false, status: 502, headers: headers({}), json: async () => ({}) });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { wooGet } = await import('@/lib/woocommerce/client');
+    await expect(wooGet('/products')).rejects.toMatchObject({ code: 'retryable', status: 502 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries a network error once', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('fetch failed'))
+      .mockResolvedValueOnce({ ok: true, status: 200, headers: headers({}), json: async () => [] });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { wooGet } = await import('@/lib/woocommerce/client');
+    await expect(wooGet('/products')).resolves.toMatchObject({ data: [] });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('waits for a short Retry-After before retrying a 429', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 429,
+          headers: headers({ 'Retry-After': '1' }),
+          json: async () => ({}),
+        })
+        .mockResolvedValueOnce({ ok: true, status: 200, headers: headers({}), json: async () => [] });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const { wooGet } = await import('@/lib/woocommerce/client');
+      const pending = wooGet('/products');
+      await vi.advanceTimersByTimeAsync(999);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(pending).resolves.toMatchObject({ data: [] });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('fails fast when Retry-After asks for a long wait', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 429,
+      headers: headers({ 'Retry-After': '120' }),
+      json: async () => ({}),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { wooGet } = await import('@/lib/woocommerce/client');
+    await expect(wooGet('/products')).rejects.toMatchObject({ code: 'retryable', status: 429 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['a timeout', () => Promise.reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))],
+    ['a 401', () => Promise.resolve({ ok: false, status: 401, headers: headers({}), json: async () => ({}) })],
+    ['a 404', () => Promise.resolve({ ok: false, status: 404, headers: headers({}), json: async () => ({}) })],
+    ['a 501', () => Promise.resolve({ ok: false, status: 501, headers: headers({}), json: async () => ({}) })],
+  ])('does not retry %s', async (_label, respond) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchMock = vi.fn().mockImplementation(respond);
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { wooGet } = await import('@/lib/woocommerce/client');
+    await expect(wooGet('/products')).rejects.toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('maps a 200 with a non-JSON body to invalid_response', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: headers({}),
+      json: async () => {
+        throw new SyntaxError('Unexpected token < in JSON at position 0');
+      },
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { wooGet } = await import('@/lib/woocommerce/client');
+    await expect(wooGet('/products')).rejects.toMatchObject({ code: 'invalid_response', status: 200 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats malformed pagination headers as zero', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: headers({ 'X-WP-Total': 'lots', 'X-WP-TotalPages': '-3' }),
+      json: async () => [],
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { wooGet } = await import('@/lib/woocommerce/client');
+    await expect(wooGet('/products')).resolves.toMatchObject({ total: 0, totalPages: 0 });
+  });
+});
+
+describe('retry timing', () => {
+  it('parses Retry-After as seconds or an HTTP date', async () => {
+    const { parseRetryAfter } = await import('@/lib/woocommerce/client');
+    const now = Date.parse('2026-01-01T00:00:00Z');
+    expect(parseRetryAfter(null)).toBeNull();
+    expect(parseRetryAfter('2', now)).toBe(2000);
+    expect(parseRetryAfter('Thu, 01 Jan 2026 00:00:01 GMT', now)).toBe(1000);
+    expect(parseRetryAfter('Wed, 31 Dec 2025 23:59:00 GMT', now)).toBe(0);
+    expect(parseRetryAfter('soon', now)).toBeNull();
+  });
+
+  it('jitters the backoff between half and all of the ceiling', async () => {
+    const { retryDelayMs } = await import('@/lib/woocommerce/client');
+    expect(retryDelayMs(1, null, () => 0)).toBe(150);
+    expect(retryDelayMs(1, null, () => 1)).toBe(300);
+    expect(retryDelayMs(2, null, () => 1)).toBe(600);
+  });
+
+  it('honours a short Retry-After and refuses a long one', async () => {
+    const { retryDelayMs } = await import('@/lib/woocommerce/client');
+    expect(retryDelayMs(1, 1500)).toBe(1500);
+    expect(retryDelayMs(1, 30_000)).toBeNull();
+  });
 });
