@@ -22,6 +22,9 @@ export interface WcProduct {
   permalink?: string;
   type?: string;
   status?: string;
+  /** Product data > Catalog visibility: 'visible' (shop and search), 'catalog' (shop only),
+   * 'search' (search results only) or 'hidden' (reachable only by direct link). */
+  catalog_visibility?: string;
   price?: string;
   regular_price?: string;
   sale_price?: string;
