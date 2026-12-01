@@ -62,6 +62,17 @@ describe('ProductLayout', () => {
     ).rejects.toThrow('NEXT_NOT_FOUND');
   });
 
+  it('looks up a non-ASCII slug in the form WordPress stores, however it is spelled', async () => {
+    vi.mocked(getProductBySlug).mockResolvedValue(product);
+    const element = await ProductLayout({
+      params: Promise.resolve({ slug: 'CAF%C3%A9' }),
+      children: <p>product page</p>,
+    });
+    render(element);
+    expect(screen.getByText('product page')).toBeInTheDocument();
+    expect(getProductBySlug).toHaveBeenCalledWith('caf%c3%a9');
+  });
+
   it('calls notFound for a malformed slug without hitting the API', async () => {
     await expect(
       ProductLayout({

@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import type { ReactElement, ReactNode } from 'react';
 import { getProductBySlug } from '@/lib/woocommerce/products';
 import { WooCommerceError } from '@/lib/woocommerce/client';
-import { isValidSlug } from '@/lib/slug';
+import { normalizeSlug } from '@/lib/slug';
 
 interface ProductLayoutProps {
   children: ReactNode;
@@ -21,8 +21,10 @@ export default async function ProductLayout({
   children,
   params,
 }: ProductLayoutProps): Promise<ReactElement> {
-  const { slug } = await params;
-  if (!isValidSlug(slug)) notFound();
+  // Same normalization as the page, so every spelling the page accepts (`Café`,
+  // `CAF%C3%A9`) resolves here too instead of answering 404.
+  const slug = normalizeSlug((await params).slug);
+  if (!slug) notFound();
 
   try {
     await getProductBySlug(slug);
