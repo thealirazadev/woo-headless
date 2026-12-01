@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CartLineItem } from '@/components/cart/CartLineItem';
 import { useCartStore } from '@/lib/cart/store';
+import { MAX_LINE_QUANTITY } from '@/lib/cart/validate';
 import type { CartItem } from '@/lib/types';
 
 const item: CartItem = {
@@ -30,6 +31,12 @@ describe('CartLineItem', () => {
   it('disables the decrease control at quantity 1', () => {
     render(<CartLineItem item={{ ...item, quantity: 1 }} />);
     expect(screen.getByLabelText('Decrease quantity')).toBeDisabled();
+  });
+
+  it('disables the increase control at the maximum quantity', () => {
+    render(<CartLineItem item={{ ...item, quantity: MAX_LINE_QUANTITY }} />);
+    expect(screen.getByLabelText('Increase quantity')).toBeDisabled();
+    expect(screen.getByLabelText('Decrease quantity')).toBeEnabled();
   });
 
   it('increases the quantity in the store when clicking +', async () => {

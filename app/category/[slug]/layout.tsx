@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import type { ReactElement, ReactNode } from 'react';
 import { getCategoryBySlug } from '@/lib/woocommerce/categories';
 import { WooCommerceError } from '@/lib/woocommerce/client';
-import { isValidSlug } from '@/lib/slug';
+import { normalizeSlug } from '@/lib/slug';
 
 interface CategoryLayoutProps {
   children: ReactNode;
@@ -19,8 +19,8 @@ export default async function CategoryLayout({
   children,
   params,
 }: CategoryLayoutProps): Promise<ReactElement> {
-  const { slug } = await params;
-  if (!isValidSlug(slug)) notFound();
+  const slug = normalizeSlug((await params).slug);
+  if (!slug) notFound();
 
   try {
     await getCategoryBySlug(slug);

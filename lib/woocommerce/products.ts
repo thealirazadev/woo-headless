@@ -13,7 +13,23 @@ export interface GetProductsOptions {
   search?: string;
 }
 
-/** Fetches a page of published products, mapped to the app's domain type. */
+/**
+ * The wc/v3 products endpoint ignores the merchant's catalog visibility setting and has no
+ * parameter to filter on it, so products marked "Hidden" (or "Search results only" when
+ * browsing, "Shop only" when searching) would otherwise appear in listings. Hidden products
+ * stay reachable by direct link, matching WooCommerce's own storefront.
+ */
+function isListed(raw: WcProduct, searching: boolean): boolean {
+  const visibility = raw.catalog_visibility ?? 'visible';
+  if (visibility === 'hidden') return false;
+  return searching ? visibility !== 'catalog' : visibility !== 'search';
+}
+
+/**
+ * Fetches a page of published products, mapped to the app's domain type. Products the
+ * merchant has excluded from this kind of listing are dropped from the page, so a page can
+ * hold fewer than `perPage` items; `total` and `totalPages` are the store's own counts.
+ */
 export async function getProducts(options: GetProductsOptions = {}): Promise<Paginated<Product>> {
   const page = Math.max(1, Math.floor(options.page ?? 1));
   const perPage = Math.min(MAX_PER_PAGE, Math.max(1, Math.floor(options.perPage ?? DEFAULT_PER_PAGE)));
@@ -26,7 +42,12 @@ export async function getProducts(options: GetProductsOptions = {}): Promise<Pag
     search: options.search,
   });
 
-  return { items: data.map(mapProduct), total, totalPages };
+  const searching = Boolean(options.search);
+  return {
+    items: data.filter((raw) => isListed(raw, searching)).map(mapProduct),
+    total,
+    totalPages,
+  };
 }
 
 /** Resolves a product by slug. Throws WooCommerceError(code: 'not_found') if no match. */

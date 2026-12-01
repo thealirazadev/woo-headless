@@ -46,7 +46,7 @@ Copy the example environment file and fill in your store details:
 cp .env.example .env.local
 ```
 
-See `.env.example` for the required variables. `WOOCOMMERCE_CONSUMER_KEY` and `WOOCOMMERCE_CONSUMER_SECRET` are server-only and must never be prefixed with `NEXT_PUBLIC_`.
+See `.env.example` for the required variables. Set `NEXT_PUBLIC_STORE_CURRENCY` (and optionally `NEXT_PUBLIC_STORE_LOCALE`) to match the store's currency; prices default to US dollars. `WOOCOMMERCE_CONSUMER_KEY` and `WOOCOMMERCE_CONSUMER_SECRET` are server-only and must never be prefixed with `NEXT_PUBLIC_`.
 
 ## Run
 

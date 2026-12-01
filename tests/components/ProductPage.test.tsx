@@ -67,4 +67,16 @@ describe('ProductPage', () => {
     ).rejects.toThrow('NEXT_NOT_FOUND');
     expect(getProductBySlug).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['an underscore slug', 't_shirt', 't_shirt'],
+    ['an encoded non-ASCII slug', 'caf%C3%A9', 'caf%c3%a9'],
+    ['a decoded non-ASCII slug', 'café', 'caf%c3%a9'],
+  ])('looks up %s in the form WordPress stores', async (_label, param, stored) => {
+    vi.mocked(getProductBySlug).mockResolvedValue({ ...product, slug: stored });
+    const element = await ProductPage({ params: Promise.resolve({ slug: param }) });
+    render(element);
+    expect(getProductBySlug).toHaveBeenCalledWith(stored);
+    expect(screen.getByRole('heading', { name: 'Widget' })).toBeInTheDocument();
+  });
 });

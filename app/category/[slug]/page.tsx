@@ -5,7 +5,7 @@ import { getPublicEnv } from '@/lib/env';
 import { getCategoryBySlug } from '@/lib/woocommerce/categories';
 import { getProducts } from '@/lib/woocommerce/products';
 import { WooCommerceError } from '@/lib/woocommerce/client';
-import { isValidSlug } from '@/lib/slug';
+import { normalizeSlug } from '@/lib/slug';
 import { parsePageParam } from '@/lib/pagination';
 import type { Category } from '@/lib/types';
 import { ProductGrid } from '@/components/product/ProductGrid';
@@ -33,8 +33,8 @@ async function loadCategory(slug: string): Promise<Category | null> {
 
 export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
   const { storeName } = getPublicEnv();
-  const { slug } = await params;
-  if (!isValidSlug(slug)) return { title: storeName };
+  const slug = normalizeSlug((await params).slug);
+  if (!slug) return { title: storeName };
 
   const category = await loadCategory(slug);
   return { title: category ? `${category.name} | ${storeName}` : storeName };
@@ -44,8 +44,8 @@ export default async function CategoryPage({
   params,
   searchParams,
 }: CategoryPageProps): Promise<ReactElement> {
-  const { slug } = await params;
-  if (!isValidSlug(slug)) notFound();
+  const slug = normalizeSlug((await params).slug);
+  if (!slug) notFound();
 
   const category = await loadCategory(slug);
   if (!category) notFound();

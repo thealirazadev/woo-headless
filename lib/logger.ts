@@ -13,6 +13,9 @@ interface LogEntry {
   status?: number;
   code?: string;
   durationMs?: number;
+  /** Retry events: the attempt about to run (2 = first retry) and the wait before it. */
+  attempt?: number;
+  delayMs?: number;
   path?: string;
   message?: string;
 }

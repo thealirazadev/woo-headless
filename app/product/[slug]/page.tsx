@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 import { getPublicEnv } from '@/lib/env';
 import { getProductBySlug } from '@/lib/woocommerce/products';
 import { WooCommerceError } from '@/lib/woocommerce/client';
-import { isValidSlug } from '@/lib/slug';
+import { normalizeSlug } from '@/lib/slug';
 import type { Product } from '@/lib/types';
 import { Price } from '@/components/ui/Price';
 import { StockBadge } from '@/components/product/StockBadge';
@@ -14,11 +14,10 @@ import { AddToCartButton } from '@/components/product/AddToCartButton';
 export const revalidate = 60;
 
 /**
- * No paths are built ahead of time, but declaring the route as statically generated
- * makes Next render each product on first request as a full ISR page instead of
- * streaming it behind loading.tsx. A missing product then answers with a real 404
- * status (cached like any other ISR result) rather than a 200 that only shows the
- * not-found page.
+ * No paths are built ahead of time; this only opts the route into on-demand ISR, so each
+ * product is rendered on its first request and then cached for `revalidate` seconds.
+ * It does not by itself give unknown slugs a 404 status: loading.tsx still starts
+ * streaming a 200 response before the page body calls notFound().
  */
 export function generateStaticParams(): { slug: string }[] {
   return [];
@@ -41,8 +40,8 @@ async function loadProduct(slug: string): Promise<Product | null> {
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { storeName } = getPublicEnv();
-  const { slug } = await params;
-  if (!isValidSlug(slug)) return { title: storeName };
+  const slug = normalizeSlug((await params).slug);
+  if (!slug) return { title: storeName };
 
   const product = await loadProduct(slug);
   return { title: product ? `${product.name} | ${storeName}` : storeName };
@@ -51,8 +50,8 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 export default async function ProductPage({
   params,
 }: ProductPageProps): Promise<ReactElement> {
-  const { slug } = await params;
-  if (!isValidSlug(slug)) notFound();
+  const slug = normalizeSlug((await params).slug);
+  if (!slug) notFound();
 
   const product = await loadProduct(slug);
   if (!product) notFound();

@@ -73,4 +73,14 @@ describe('CategoryLayout', () => {
       }),
     ).rejects.toThrow('WooCommerce is temporarily unavailable');
   });
+
+  it('accepts an underscore slug, which WordPress allows', async () => {
+    vi.mocked(getCategoryBySlug).mockResolvedValue({ ...category, slug: 'gift_cards' });
+    const element = await CategoryLayout({
+      params: Promise.resolve({ slug: 'gift_cards' }),
+      children: <p>category page</p>,
+    });
+    render(element);
+    expect(getCategoryBySlug).toHaveBeenCalledWith('gift_cards');
+  });
 });

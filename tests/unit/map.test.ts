@@ -99,4 +99,11 @@ describe('mapCategory', () => {
     const category = mapCategory({ ...baseCategory, image: null });
     expect(category.image).toBeNull();
   });
+
+  it('keeps a missing price blank instead of inventing zero', () => {
+    const product = mapProduct({ id: 9, slug: 'quote', name: 'Quote only', price: '', regular_price: '' });
+    expect(product.price).toBe('');
+    expect(product.regularPrice).toBe('');
+    expect(mapProduct({ id: 10, slug: 'bare', name: 'Bare' }).price).toBe('');
+  });
 });
