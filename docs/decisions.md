@@ -50,8 +50,19 @@ in `lib/format.ts` keeps a short allowlist of tags, removes `script`, `style`, `
 similar elements with their contents, drops every attribute except a safe `href` on links, and
 adds `rel="noopener noreferrer"`. A link is kept only if it starts with `http(s)://`, `mailto:`, a
 same-site path, `#`, or `?`. Allowlisting the prefix, rather than blocking `javascript:`, also
-rejects entity-encoded or whitespace-obfuscated schemes. This is deliberately not a full HTML parser,
-which would have meant a new dependency.
+rejects entity-encoded or whitespace-obfuscated schemes; `/\host` is rejected too, since browsers
+read it as `//host`. This is deliberately not a full HTML parser, which would have meant a new
+dependency.
+
+The first version was a pair of regular expressions over the raw string, and that left anything it
+did not recognise as a tag in place. A description ending in `<img src=x onerror=alert(1)` had no
+closing `>`, so it passed through untouched, and the browser then completed it with the `>` of the
+page's own `</div>`: a working script injection from store content. The same approach let a quoted
+`>` (`title="a>b"`) cut a tag in half, kept `</script >` content, and left an unterminated `<!--`
+that hid the rest of the page. The sanitizer now walks the input once, parses each tag with
+quote-aware attributes, re-emits only the tags it allows, drops comments and unterminated
+elements, and escapes every other `<` or `>` as text, so its output only ever contains markup it
+wrote itself.
 
 Testing against a real store showed that WordPress returns names entity-encoded (`Café &amp; Bar`),
 and React escapes them again, so shoppers saw the raw entity. Product and category

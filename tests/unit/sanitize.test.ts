@@ -31,3 +31,83 @@ describe('sanitizeHtml link hrefs', () => {
     expect(out).toContain('<a>x</a>');
   });
 });
+
+describe('sanitizeHtml structure', () => {
+  it('keeps allowed tags and strips their attributes', () => {
+    expect(sanitizeHtml('<p class="x" style="color:red">Hi <strong>there</strong><br/></p>')).toBe(
+      '<p>Hi <strong>there</strong><br></p>',
+    );
+  });
+
+  it('drops script, style and iframe elements with their contents', () => {
+    expect(sanitizeHtml('a<script>alert(1)</script>b<style>p{}</style>c<iframe src="x"></iframe>d')).toBe(
+      'abcd',
+    );
+    expect(sanitizeHtml('<SCRIPT type="text/javascript">x()</SCRIPT >ok')).toBe('ok');
+  });
+
+  it('drops an unclosed script element and everything after it', () => {
+    expect(sanitizeHtml('<p>ok</p><script>alert(1)')).toBe('<p>ok</p>');
+  });
+
+  it('drops disallowed tags but keeps their text', () => {
+    expect(sanitizeHtml('<h2>Title</h2><table><tr><td>cell</td></tr></table>')).toBe('Titlecell');
+  });
+
+  it.each([
+    ['<p>ok</p><img src=x onerror=alert(1)', '<p>ok</p>&lt;img src=x onerror=alert(1)'],
+    ['<p>ok</p><img src="x" onerror="alert(1)', '<p>ok</p>&lt;img src="x" onerror="alert(1)'],
+    ['text <a href="https://x.example" onclick="y"', 'text &lt;a href="https://x.example" onclick="y"'],
+  ])('escapes an unterminated tag so the page markup cannot complete it: %s', (input, expected) => {
+    expect(sanitizeHtml(input)).toBe(expected);
+    // Render it the way the product page does: inside a div, followed by more markup.
+    const doc = new DOMParser().parseFromString(
+      `<body><div>${sanitizeHtml(input)}</div><p>after</p></body>`,
+      'text/html',
+    );
+    expect(doc.querySelectorAll('img, [onerror], [onclick]')).toHaveLength(0);
+  });
+
+  it('removes comments, including an unterminated one', () => {
+    expect(sanitizeHtml('a<!-- hidden -->b')).toBe('ab');
+    expect(sanitizeHtml('<p>ok</p><!-- swallow the rest of the page')).toBe('<p>ok</p>');
+    expect(sanitizeHtml('<!DOCTYPE html><?xml version="1.0"?>x')).toBe('x');
+  });
+
+  it('does not let a quoted ">" end a tag early', () => {
+    expect(sanitizeHtml('<p title="a>b" onclick="evil()">t</p>')).toBe('<p>t</p>');
+    expect(sanitizeHtml('<a title="x>" href="https://ok.example">y</a>')).toBe(
+      '<a href="https://ok.example" rel="noopener noreferrer">y</a>',
+    );
+  });
+
+  it('escapes stray angle brackets in text', () => {
+    expect(sanitizeHtml('<p>5 < 6 and 7 > 3</p>')).toBe('<p>5 &lt; 6 and 7 &gt; 3</p>');
+  });
+
+  it('keeps existing entities untouched', () => {
+    expect(sanitizeHtml('<p>Caf&eacute; &amp; Bar &lt;3</p>')).toBe('<p>Caf&eacute; &amp; Bar &lt;3</p>');
+  });
+
+  it('reads only the real href attribute, quoted or unquoted', () => {
+    expect(sanitizeHtml('<a data-href="https://ok.example">x</a>')).toBe('<a>x</a>');
+    expect(sanitizeHtml('<a href=https://ok.example>x</a>')).toBe(
+      '<a href="https://ok.example" rel="noopener noreferrer">x</a>',
+    );
+    expect(sanitizeHtml('<a href="https://ok.example/?q=&quot;x&quot;">x</a>')).toContain(
+      'href="https://ok.example/?q=&quot;x&quot;"',
+    );
+  });
+
+  it('drops a backslash path that browsers treat as protocol-relative', () => {
+    expect(sanitizeHtml('<a href="/\\evil.example">x</a>')).toBe('<a>x</a>');
+  });
+
+  it('keeps WooCommerce price markup readable', () => {
+    const priceHtml =
+      '<del aria-hidden="true"><span class="woocommerce-Price-amount amount"><bdi><span class="woocommerce-Price-currencySymbol">&#36;</span>20.00</bdi></span></del> <ins><span class="woocommerce-Price-amount amount"><bdi><span class="woocommerce-Price-currencySymbol">&#36;</span>15.00</bdi></span></ins>';
+    expect(sanitizeHtml(priceHtml)).toBe(
+      '<del><span><span>&#36;</span>20.00</span></del> <ins><span><span>&#36;</span>15.00</span></ins>',
+    );
+  });
+});

@@ -11,47 +11,174 @@ const ALLOWED_TAGS = new Set([
   'a', 'b', 'strong', 'i', 'em', 'p', 'br', 'ul', 'ol', 'li', 'span', 'div', 'del', 'ins',
 ]);
 
+/** Elements removed together with everything inside them, not just their tags. */
+const DROP_WITH_CONTENT = new Set([
+  'script', 'style', 'iframe', 'object', 'embed', 'noscript', 'noembed', 'noframes',
+  'template', 'textarea', 'title', 'xmp', 'plaintext', 'select',
+]);
+
+const VOID_TAGS = new Set(['br']);
+
 /**
  * Only http(s), mailto, and same-site relative links are kept. Checking the
  * literal prefix (instead of blocking "javascript:") means entity-encoded or
  * whitespace-obfuscated schemes such as "&#106;avascript:" are rejected too.
+ * "/\host" is rejected as well: browsers read it as the protocol-relative "//host".
  */
 function isSafeHref(href: string): boolean {
-  return /^(?:https?:\/\/|mailto:|\/(?!\/)|#|\?)/i.test(href);
+  return /^(?:https?:\/\/|mailto:|\/(?![/\\])|#|\?)/i.test(href);
+}
+
+interface ParsedTag {
+  name: string;
+  closing: boolean;
+  attrs: Map<string, string>;
+  /** Index just past the tag's closing ">". */
+  end: number;
+}
+
+const TAG_NAME = /[a-zA-Z][a-zA-Z0-9-]*/y;
+const ATTR_NAME = /[^\s"'>/=]+/y;
+const WHITESPACE = /[\s/]*/y;
+const TEXT_RUN = /[^<>]+/y;
+
+function matchAt(pattern: RegExp, input: string, index: number): string | null {
+  pattern.lastIndex = index;
+  const match = pattern.exec(input);
+  return match ? match[0] : null;
 }
 
 /**
- * Minimal allowlist-based HTML sanitizer for WooCommerce-supplied fields
- * (description, short_description, price_html). Strips script/style/iframe
- * and any other tag not in ALLOWED_TAGS, plus event-handler attributes and
- * javascript: URLs. This is deliberately conservative rather than a full
- * HTML parser: it is enough to guarantee no script execution from store
- * content without adding an external dependency.
+ * Parses the tag that starts at `start` (input[start] === "<"), honouring quoted
+ * attribute values so a ">" inside quotes does not end the tag. Returns null when the
+ * text at `start` is not a tag, or when the tag never closes before the end of input.
+ */
+function parseTag(input: string, start: number): ParsedTag | null {
+  let i = start + 1;
+  const closing = input[i] === '/';
+  if (closing) i += 1;
+
+  const name = matchAt(TAG_NAME, input, i);
+  if (!name) return null;
+  i += name.length;
+
+  const attrs = new Map<string, string>();
+  while (i < input.length) {
+    i += matchAt(WHITESPACE, input, i)?.length ?? 0;
+    if (i >= input.length) return null;
+    if (input[i] === '>') {
+      return { name: name.toLowerCase(), closing, attrs, end: i + 1 };
+    }
+
+    const attrName = matchAt(ATTR_NAME, input, i) ?? input[i]!;
+    i += attrName.length;
+    i += matchAt(/\s*/y, input, i)?.length ?? 0;
+
+    let value = '';
+    if (input[i] === '=') {
+      i += 1;
+      i += matchAt(/\s*/y, input, i)?.length ?? 0;
+      const quote = input[i];
+      if (quote === '"' || quote === "'") {
+        const close = input.indexOf(quote, i + 1);
+        if (close === -1) return null;
+        value = input.slice(i + 1, close);
+        i = close + 1;
+      } else {
+        const unquoted = matchAt(/[^\s>]*/y, input, i) ?? '';
+        value = unquoted;
+        i += unquoted.length;
+      }
+    }
+
+    const key = attrName.toLowerCase();
+    if (!attrs.has(key)) attrs.set(key, value);
+  }
+  return null;
+}
+
+/** Index just past the "</name ...>" that closes a dropped element, or the end of input. */
+function skipElementContent(input: string, from: number, name: string): number {
+  const closer = new RegExp(`</${name}(?=[\\s/>])`, 'gi');
+  closer.lastIndex = from;
+  const match = closer.exec(input);
+  if (!match) return input.length;
+  const close = input.indexOf('>', match.index);
+  return close === -1 ? input.length : close + 1;
+}
+
+function renderTag(tag: ParsedTag): string {
+  if (tag.closing) return VOID_TAGS.has(tag.name) ? '' : `</${tag.name}>`;
+  if (tag.name !== 'a') return `<${tag.name}>`;
+
+  const href = (tag.attrs.get('href') ?? '').trim();
+  if (!href || !isSafeHref(href)) return '<a>';
+  const escaped = href.replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return `<a href="${escaped}" rel="noopener noreferrer">`;
+}
+
+/**
+ * Allowlist-based HTML sanitizer for WooCommerce-supplied fields (description,
+ * short_description, price_html). It walks the input once, parsing each tag with
+ * quote-aware attribute handling:
+ *
+ * - tags in ALLOWED_TAGS are re-emitted from scratch, with no attributes except a safe
+ *   `href` on links (plus rel="noopener noreferrer");
+ * - script/style/iframe and similar elements are dropped with their contents;
+ * - every other tag, comment, doctype and processing instruction is dropped;
+ * - any "<" or ">" that is not part of a complete tag is escaped as text.
+ *
+ * The last rule matters: an unterminated fragment such as `<img src=x onerror=...`
+ * at the end of a description would otherwise be completed by the next ">" in the
+ * page markup and run as a real element. It is still not a full HTML parser, which
+ * would have meant a new dependency, but its output only ever contains tags it wrote.
  */
 export function sanitizeHtml(html: string): string {
   if (!html) return '';
 
-  let out = html
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<(script|style|iframe|object|embed|link|meta)[\s\S]*?<\/\1>/gi, '')
-    .replace(/<(script|style|iframe|object|embed|link|meta)[^>]*\/?>/gi, '');
+  let out = '';
+  let i = 0;
+  while (i < html.length) {
+    const ch = html[i];
 
-  out = out.replace(/<\/?([a-zA-Z0-9]+)([^>]*)>/g, (match, tagName: string, attrs: string) => {
-    const tag = tagName.toLowerCase();
-    if (!ALLOWED_TAGS.has(tag)) return '';
-    const isClosing = match.startsWith('</');
-    if (isClosing) return `</${tag}>`;
-
-    let safeAttrs = '';
-    if (tag === 'a') {
-      const hrefMatch = /href\s*=\s*"([^"]*)"|href\s*=\s*'([^']*)'/i.exec(attrs);
-      const href = hrefMatch ? hrefMatch[1] ?? hrefMatch[2] ?? '' : '';
-      if (isSafeHref(href.trim())) {
-        safeAttrs = ` href="${href.replace(/"/g, '&quot;')}" rel="noopener noreferrer"`;
-      }
+    if (ch === '>') {
+      out += '&gt;';
+      i += 1;
+      continue;
     }
-    return `<${tag}${safeAttrs}>`;
-  });
+    if (ch !== '<') {
+      const text = matchAt(TEXT_RUN, html, i) ?? html.charAt(i);
+      out += text;
+      i += text.length;
+      continue;
+    }
+
+    if (html.startsWith('<!--', i)) {
+      const close = html.indexOf('-->', i + 4);
+      i = close === -1 ? html.length : close + 3;
+      continue;
+    }
+    if (html[i + 1] === '!' || html[i + 1] === '?') {
+      const close = html.indexOf('>', i);
+      i = close === -1 ? html.length : close + 1;
+      continue;
+    }
+
+    const tag = parseTag(html, i);
+    if (!tag) {
+      // Either text such as "5 < 6", or a tag that never closes: keep it as inert text.
+      out += '&lt;';
+      i += 1;
+      continue;
+    }
+
+    i = tag.end;
+    if (DROP_WITH_CONTENT.has(tag.name)) {
+      if (!tag.closing) i = skipElementContent(html, i, tag.name);
+      continue;
+    }
+    if (ALLOWED_TAGS.has(tag.name)) out += renderTag(tag);
+  }
 
   return out;
 }
