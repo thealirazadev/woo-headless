@@ -1,10 +1,66 @@
 /** Price/currency/string helpers shared across server and client components. */
 
-/** Formats a WooCommerce numeric price string as a currency amount. */
-export function formatPrice(value: string, currency = 'USD'): string {
+export interface MoneyFormat {
+  /** ISO 4217 code, e.g. "EUR". */
+  currency: string;
+  /** BCP 47 locale used for separators and symbol placement, e.g. "de-DE". */
+  locale: string;
+}
+
+const DEFAULT_MONEY_FORMAT: MoneyFormat = { currency: 'USD', locale: 'en-US' };
+
+const formatters = new Map<string, Intl.NumberFormat>();
+
+function getFormatter({ currency, locale }: MoneyFormat): Intl.NumberFormat {
+  const key = `${locale}|${currency}`;
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, { style: 'currency', currency });
+    formatters.set(key, formatter);
+  }
+  return formatter;
+}
+
+/**
+ * Validates a currency/locale pair, falling back field by field to USD / en-US. A typo in
+ * deployment config should show prices in the wrong style, not take every page down.
+ */
+export function resolveMoneyFormat(currency?: string, locale?: string): MoneyFormat {
+  const code = (currency ?? '').trim().toUpperCase();
+  let resolvedLocale = DEFAULT_MONEY_FORMAT.locale;
+  try {
+    resolvedLocale = Intl.getCanonicalLocales((locale ?? '').trim() || resolvedLocale)[0] ?? resolvedLocale;
+  } catch {
+    // Malformed tag: keep the default.
+  }
+
+  const resolvedCurrency = /^[A-Z]{3}$/.test(code) ? code : DEFAULT_MONEY_FORMAT.currency;
+  try {
+    getFormatter({ currency: resolvedCurrency, locale: resolvedLocale });
+    return { currency: resolvedCurrency, locale: resolvedLocale };
+  } catch {
+    return DEFAULT_MONEY_FORMAT;
+  }
+}
+
+/**
+ * The store's currency and locale from NEXT_PUBLIC_STORE_CURRENCY / NEXT_PUBLIC_STORE_LOCALE.
+ * Both are public build-time values, so server and client renders format prices identically.
+ */
+export function getMoneyFormat(): MoneyFormat {
+  return resolveMoneyFormat(process.env.NEXT_PUBLIC_STORE_CURRENCY, process.env.NEXT_PUBLIC_STORE_LOCALE);
+}
+
+/**
+ * Formats a WooCommerce numeric price string in the store's currency. WooCommerce sends an
+ * empty string for a product with no price; that formats as "" rather than as zero, so the
+ * shopper never sees a made-up "$0.00". Non-numeric text is returned unchanged.
+ */
+export function formatPrice(value: string, format: MoneyFormat = getMoneyFormat()): string {
+  if (value.trim() === '') return '';
   const amount = Number(value);
   if (Number.isNaN(amount)) return value;
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount);
+  return getFormatter(format).format(amount);
 }
 
 const ALLOWED_TAGS = new Set([
