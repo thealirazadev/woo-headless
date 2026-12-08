@@ -187,7 +187,7 @@ Cart {
 
 The persisted copy is untrusted: on rehydration `sanitizeCartItems()` in `lib/cart/validate.ts` drops lines that cannot be read, clamps quantities, merges repeated product ids and replaces images that are not https or root-relative with the placeholder.
 
-Derived (in `lib/cart/selectors.ts`): `itemCount`, `subtotal`, per-line `lineTotal`. Prices shown in the cart are re-validated against fresh catalog data when available; `priceAtAdd` is a fallback for display only. Authoritative pricing and totals are computed by WooCommerce at checkout.
+Derived (in `lib/cart/selectors.ts`): `itemCount`, `subtotal`, per-line `lineTotal`. The cart shows `priceAtAdd`, the price captured when the line was added; it is not re-checked against the catalog afterwards, so a price changed in the store since then shows the old value until checkout. Authoritative pricing and totals are computed by WooCommerce at checkout, and the cart says so ("Shipping and taxes are calculated at checkout").
 
 ## Where state lives
 

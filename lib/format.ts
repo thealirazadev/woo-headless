@@ -200,9 +200,9 @@ function renderTag(tag: ParsedTag, open: string[]): string {
  *   `href` on links (plus rel="noopener noreferrer");
  * - script/style/iframe and similar elements are dropped with their contents;
  * - every other tag, comment, doctype and processing instruction is dropped;
- * - any "<" or ">" that is not part of a complete tag is escaped as text;
  * - closing tags with no open element are dropped and elements left open are closed at
- *   the end, so the fragment cannot close or swallow the markup around it.
+ *   the end, so the fragment cannot close or swallow the markup around it;
+ * - any "<" or ">" that is not part of a complete tag is escaped as text.
  *
  * The last rule matters: an unterminated fragment such as `<img src=x onerror=...`
  * at the end of a description would otherwise be completed by the next ">" in the
