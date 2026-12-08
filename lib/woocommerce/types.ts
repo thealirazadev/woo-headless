@@ -34,6 +34,9 @@ export interface WcProduct {
   short_description?: string;
   stock_status?: string;
   stock_quantity?: number | null;
+  manage_stock?: boolean;
+  backorders_allowed?: boolean;
+  sold_individually?: boolean;
   purchasable?: boolean;
   images?: WcImage[];
   categories?: WcCategoryRef[];

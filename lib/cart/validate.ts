@@ -9,11 +9,21 @@ export const MAX_LINE_QUANTITY = 99;
 const MAX_TEXT_LENGTH = 600;
 const NUMERIC_PRICE = /^\d+(?:\.\d+)?$/;
 
-/** Clamps a quantity to a whole number between 1 and MAX_LINE_QUANTITY. */
-export function clampQuantity(quantity: number): number {
+/**
+ * Clamps a quantity to a whole number between 1 and the line's limit: the product's own
+ * `maxQuantity` when it has one, never more than MAX_LINE_QUANTITY.
+ */
+export function clampQuantity(quantity: number, maxQuantity?: number): number {
   const rounded = Math.floor(quantity);
   if (!Number.isFinite(rounded) || rounded < 1) return 1;
-  return Math.min(rounded, MAX_LINE_QUANTITY);
+  return Math.min(rounded, maxQuantity ?? MAX_LINE_QUANTITY, MAX_LINE_QUANTITY);
+}
+
+/** A usable per-product limit, or undefined. */
+export function toMaxQuantity(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= MAX_LINE_QUANTITY
+    ? value
+    : undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -49,6 +59,7 @@ function toImage(value: unknown): CartItem['image'] {
 function toCartItem(value: unknown): CartItem | null {
   if (!isRecord(value)) return null;
   const { productId, slug, name, priceAtAdd, image, quantity } = value;
+  const maxQuantity = toMaxQuantity(value.maxQuantity);
 
   if (
     typeof productId !== 'number' ||
@@ -67,7 +78,8 @@ function toCartItem(value: unknown): CartItem | null {
     name,
     priceAtAdd,
     image: toImage(image),
-    quantity: clampQuantity(quantity),
+    quantity: clampQuantity(quantity, maxQuantity),
+    ...(maxQuantity === undefined ? {} : { maxQuantity }),
   };
 }
 
@@ -88,7 +100,10 @@ export function sanitizeCartItems(value: unknown): CartItem[] {
     byId.set(
       item.productId,
       existing
-        ? { ...existing, quantity: clampQuantity(existing.quantity + item.quantity) }
+        ? {
+            ...existing,
+            quantity: clampQuantity(existing.quantity + item.quantity, existing.maxQuantity),
+          }
         : item,
     );
   }

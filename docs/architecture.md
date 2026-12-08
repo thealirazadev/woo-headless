@@ -146,6 +146,8 @@ Product {
   images: ProductImage[]      // from `images[]` (src, alt)
   stockStatus: 'instock' | 'outofstock' | 'onbackorder'  // `stock_status`
   purchasable: boolean        // `purchasable`
+  maxQuantity: number | null  // 1 if `sold_individually`; `stock_quantity` if `manage_stock`
+                              // without `backorders_allowed`; else null (no own limit)
   categories: { id: number; name: string; slug: string }[]  // `categories[]`
 }
 
@@ -174,7 +176,8 @@ CartItem {
   name: string
   priceAtAdd: string         // captured numeric price when added
   image: { src: string; alt: string } | null
-  quantity: number           // integer, 1 to 99 (MAX_LINE_QUANTITY)
+  quantity: number           // integer, 1 to maxQuantity or 99 (MAX_LINE_QUANTITY)
+  maxQuantity?: number       // the product's own limit when it was added, if it has one
 }
 
 Cart {

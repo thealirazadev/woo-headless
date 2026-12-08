@@ -62,6 +62,7 @@ export function ProductCard({ product }: ProductCardProps): ReactElement {
           image={image}
           disabled={outOfStock}
           purchasable={product.purchasable}
+          maxQuantity={product.maxQuantity}
           optionsUrl={
             product.type !== 'simple' && product.permalink ? product.permalink : undefined
           }

@@ -31,6 +31,7 @@ const product: Product = {
   images: [{ src: '/w.jpg', alt: 'Widget photo' }],
   stockStatus: 'instock',
   purchasable: true,
+  maxQuantity: null,
   categories: [],
 };
 

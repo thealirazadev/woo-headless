@@ -119,4 +119,14 @@ describe('useCartStore', () => {
     useCartStore.getState().closeDrawer();
     expect(useCartStore.getState().isDrawerOpen).toBe(false);
   });
+
+  it('never holds more of a line than the store will sell', () => {
+    const limited = { ...product, maxQuantity: 3 };
+    useCartStore.getState().addItem({ ...limited, quantity: 5 });
+    expect(useCartStore.getState().items[0]?.quantity).toBe(3);
+    useCartStore.getState().addItem(limited);
+    expect(useCartStore.getState().items[0]?.quantity).toBe(3);
+    useCartStore.getState().updateQuantity(1, 10);
+    expect(useCartStore.getState().items[0]?.quantity).toBe(3);
+  });
 });

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { CartItem } from '@/lib/types';
-import { clampQuantity, sanitizeCartItems } from '@/lib/cart/validate';
+import { clampQuantity, sanitizeCartItems, toMaxQuantity } from '@/lib/cart/validate';
 
 const CART_STORAGE_KEY = 'woo-headless-cart';
 
@@ -15,6 +15,8 @@ export interface AddToCartInput {
   priceAtAdd: string;
   image: { src: string; alt: string } | null;
   quantity?: number;
+  /** The product's own limit (Product.maxQuantity); omitted or null for none. */
+  maxQuantity?: number | null;
 }
 
 interface CartState {
@@ -48,6 +50,14 @@ function getCartStorage(): Storage {
   return window.localStorage;
 }
 
+/** The line with a new quantity under `limit`, the product's latest known limit. */
+function withLimit(item: CartItem, quantity: number, limit: number | undefined): CartItem {
+  const next: CartItem = { ...item, quantity: clampQuantity(quantity, limit) };
+  if (limit === undefined) delete next.maxQuantity;
+  else next.maxQuantity = limit;
+  return next;
+}
+
 export const useCartStore = create<CartState>()(
   persist(
     (set) => ({
@@ -55,7 +65,8 @@ export const useCartStore = create<CartState>()(
       isDrawerOpen: false,
       addItem: (input) =>
         set((state) => {
-          const quantity = clampQuantity(input.quantity ?? 1);
+          const maxQuantity = toMaxQuantity(input.maxQuantity);
+          const quantity = clampQuantity(input.quantity ?? 1, maxQuantity);
           const existing = state.items.find((item) => item.productId === input.productId);
 
           if (!existing) {
@@ -69,6 +80,7 @@ export const useCartStore = create<CartState>()(
                   priceAtAdd: input.priceAtAdd,
                   image: input.image,
                   quantity,
+                  ...(maxQuantity === undefined ? {} : { maxQuantity }),
                 },
               ],
             };
@@ -77,7 +89,12 @@ export const useCartStore = create<CartState>()(
           return {
             items: state.items.map((item) =>
               item.productId === input.productId
-                ? { ...item, quantity: clampQuantity(item.quantity + quantity) }
+                ? withLimit(
+                    item,
+                    item.quantity + quantity,
+                    // A caller that passes the product's limit (even null) has fresher data.
+                    input.maxQuantity === undefined ? item.maxQuantity : maxQuantity,
+                  )
                 : item,
             ),
           };
@@ -85,7 +102,9 @@ export const useCartStore = create<CartState>()(
       updateQuantity: (productId, quantity) =>
         set((state) => ({
           items: state.items.map((item) =>
-            item.productId === productId ? { ...item, quantity: clampQuantity(quantity) } : item,
+            item.productId === productId
+              ? { ...item, quantity: clampQuantity(quantity, item.maxQuantity) }
+              : item,
           ),
         })),
       removeItem: (productId) =>

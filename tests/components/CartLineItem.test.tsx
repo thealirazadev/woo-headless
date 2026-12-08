@@ -39,6 +39,11 @@ describe('CartLineItem', () => {
     expect(screen.getByLabelText('Decrease quantity')).toBeEnabled();
   });
 
+  it("disables the increase control at the line's own limit", () => {
+    render(<CartLineItem item={{ ...item, quantity: 1, maxQuantity: 1 }} />);
+    expect(screen.getByLabelText('Increase quantity')).toBeDisabled();
+  });
+
   it('increases the quantity in the store when clicking +', async () => {
     const user = userEvent.setup();
     render(<CartLineItem item={item} />);

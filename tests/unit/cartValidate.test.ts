@@ -23,6 +23,18 @@ describe('clampQuantity', () => {
 });
 
 describe('sanitizeCartItems', () => {
+  it('keeps a line limit and clamps the stored quantity to it', () => {
+    expect(sanitizeCartItems([{ ...line, quantity: 5, maxQuantity: 3 }])).toEqual([
+      { ...line, quantity: 3, maxQuantity: 3 },
+    ]);
+  });
+
+  it.each([0, -1, 2.5, '3', MAX_LINE_QUANTITY + 1])('ignores an unusable line limit %s', (maxQuantity) => {
+    const [item] = sanitizeCartItems([{ ...line, maxQuantity }]);
+    expect(item).toEqual(line);
+    expect(item).not.toHaveProperty('maxQuantity');
+  });
+
   it('keeps well-formed lines unchanged', () => {
     expect(sanitizeCartItems([line])).toEqual([line]);
   });

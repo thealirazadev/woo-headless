@@ -25,6 +25,7 @@ const product: Product = {
   images: [{ src: '/r.jpg', alt: 'Red Shirt' }],
   stockStatus: 'instock',
   purchasable: true,
+  maxQuantity: null,
   categories: [],
 };
 

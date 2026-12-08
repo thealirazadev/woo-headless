@@ -31,6 +31,7 @@ const product: Product = {
   images: [],
   stockStatus: 'instock',
   purchasable: true,
+  maxQuantity: null,
   categories: [],
 };
 

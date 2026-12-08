@@ -96,6 +96,7 @@ export default async function ProductPage({
             image={image}
             disabled={outOfStock}
             purchasable={product.purchasable}
+            maxQuantity={product.maxQuantity}
             optionsUrl={
               product.type !== 'simple' && product.permalink
                 ? product.permalink

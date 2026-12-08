@@ -22,6 +22,15 @@ const baseProduct: WcProduct = {
 };
 
 describe('mapProduct', () => {
+  it('limits the quantity a shopper can buy the way the store does', () => {
+    expect(mapProduct(baseProduct).maxQuantity).toBeNull();
+    expect(mapProduct({ ...baseProduct, sold_individually: true }).maxQuantity).toBe(1);
+    const managed = { ...baseProduct, manage_stock: true, stock_quantity: 3 };
+    expect(mapProduct({ ...managed, backorders_allowed: false }).maxQuantity).toBe(3);
+    expect(mapProduct({ ...managed, backorders_allowed: true }).maxQuantity).toBeNull();
+    expect(mapProduct({ ...baseProduct, manage_stock: false, stock_quantity: 3 }).maxQuantity).toBeNull();
+  });
+
   it('maps core fields', () => {
     const product = mapProduct(baseProduct);
     expect(product.id).toBe(1);

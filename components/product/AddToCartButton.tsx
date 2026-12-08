@@ -15,6 +15,8 @@ interface AddToCartButtonProps {
   purchasable?: boolean;
   /** Store product page for items that need options chosen there (variable, grouped, external). */
   optionsUrl?: string;
+  /** The product's own quantity limit (Product.maxQuantity). */
+  maxQuantity?: number | null;
 }
 
 /**
@@ -31,6 +33,7 @@ export function AddToCartButton({
   disabled = false,
   purchasable = true,
   optionsUrl,
+  maxQuantity = null,
 }: AddToCartButtonProps): ReactElement {
   const addItem = useCartStore((state) => state.addItem);
 
@@ -42,7 +45,7 @@ export function AddToCartButton({
     <Button
       type="button"
       disabled={disabled || !purchasable}
-      onClick={() => addItem({ productId, slug, name, priceAtAdd: price, image })}
+      onClick={() => addItem({ productId, slug, name, priceAtAdd: price, image, maxQuantity })}
     >
       {disabled ? 'Out of stock' : purchasable ? 'Add to cart' : 'Unavailable'}
     </Button>

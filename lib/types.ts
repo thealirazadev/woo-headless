@@ -30,6 +30,8 @@ export interface Product {
   images: ProductImage[];
   stockStatus: StockStatus;
   purchasable: boolean;
+  /** Most one order can hold, when the store limits it (sold individually, or stock on hand). */
+  maxQuantity: number | null;
   categories: ProductCategoryRef[];
 }
 
@@ -55,4 +57,6 @@ export interface CartItem {
   priceAtAdd: string;
   image: { src: string; alt: string } | null;
   quantity: number;
+  /** The product's own limit, when lower than the cart's per-line maximum. */
+  maxQuantity?: number;
 }

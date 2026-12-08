@@ -5,6 +5,10 @@
 Tested end to end against a real WooCommerce 11.3 store (Docker, HTTPS, read-only key).
 
 ### Fixed
+- The cart let a shopper add more than the store sells: 99 of a product sold individually,
+  or more than the stock on hand when stock is managed without backorders. WooCommerce then
+  cut the quantity to 1 or refused the line at checkout. The cart now stops at the store's
+  limit.
 - Product HTML with a stray closing tag (`</div>`) closed the page's own layout, and an
   unclosed link turned the rest of the page into that link; sanitized HTML is now balanced.
 - Checkout went to the domain root for a store installed in a subdirectory

@@ -43,7 +43,7 @@ export function CartLineItem({ item }: CartLineItemProps): ReactElement {
           <button
             type="button"
             aria-label="Increase quantity"
-            disabled={item.quantity >= MAX_LINE_QUANTITY}
+            disabled={item.quantity >= (item.maxQuantity ?? MAX_LINE_QUANTITY)}
             onClick={() => updateQuantity(item.productId, item.quantity + 1)}
             className="flex h-7 w-7 items-center justify-center rounded-md border border-border
               text-fg hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"

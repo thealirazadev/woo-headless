@@ -13,6 +13,20 @@ function mapStockStatus(status: string | undefined): StockStatus {
   return 'outofstock';
 }
 
+/**
+ * The quantity WooCommerce will accept for one order: 1 for a product sold individually, the
+ * stock on hand when stock is managed without backorders, otherwise no limit of its own.
+ * Adding more through the checkout link is refused or silently cut by the store.
+ */
+function mapMaxQuantity(raw: WcProduct): number | null {
+  if (raw.sold_individually) return 1;
+  const stock = raw.stock_quantity;
+  if (raw.manage_stock && !raw.backorders_allowed && typeof stock === 'number' && Number.isSafeInteger(stock) && stock >= 1) {
+    return stock;
+  }
+  return null;
+}
+
 export function mapProduct(raw: WcProduct): Product {
   const name = decodeEntities(raw.name);
   const images = (raw.images ?? [])
@@ -35,6 +49,7 @@ export function mapProduct(raw: WcProduct): Product {
     images: images.length > 0 ? images : [PLACEHOLDER_IMAGE],
     stockStatus: mapStockStatus(raw.stock_status),
     purchasable: raw.purchasable ?? false,
+    maxQuantity: mapMaxQuantity(raw),
     categories: (raw.categories ?? []).map((c) => ({ id: c.id, name: decodeEntities(c.name), slug: c.slug })),
   };
 }
