@@ -5,6 +5,8 @@
 Tested end to end against a real WooCommerce 11.3 store (Docker, HTTPS, read-only key).
 
 ### Fixed
+- Checkout went to the domain root for a store installed in a subdirectory
+  (`https://example.com/shop`); the handoff now keeps the store path, as REST calls do.
 - Checkout handoff left the store cart empty: WooCommerce ignores `add-to-cart[]`
   arrays. The cart now hands off through WooCommerce's `/checkout-link/?products=id:qty`.
 - Products the store will not sell (no price, `purchasable: false`) could be added at $0.

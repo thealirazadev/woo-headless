@@ -28,4 +28,13 @@ describe('buildCheckoutUrl', () => {
     expect(url).not.toContain('consumer_key');
     expect(url).not.toContain('consumer_secret');
   });
+
+  it('keeps the path of a store installed in a subdirectory', () => {
+    const url = new URL(buildCheckoutUrl('https://example.com/shop', items));
+    expect(url.origin + url.pathname).toBe('https://example.com/shop/checkout-link/');
+    expect(url.searchParams.get('products')).toBe('1:2,2:1');
+    expect(buildCheckoutUrl('https://example.com/shop/', [])).toBe(
+      'https://example.com/shop/checkout',
+    );
+  });
 });
