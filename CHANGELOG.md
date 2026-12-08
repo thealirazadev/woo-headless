@@ -5,6 +5,8 @@
 Tested end to end against a real WooCommerce 11.3 store (Docker, HTTPS, read-only key).
 
 ### Fixed
+- Product HTML with a stray closing tag (`</div>`) closed the page's own layout, and an
+  unclosed link turned the rest of the page into that link; sanitized HTML is now balanced.
 - Checkout went to the domain root for a store installed in a subdirectory
   (`https://example.com/shop`); the handoff now keeps the store path, as REST calls do.
 - Checkout handoff left the store cart empty: WooCommerce ignores `add-to-cart[]`

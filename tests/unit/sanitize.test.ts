@@ -111,3 +111,30 @@ describe('sanitizeHtml structure', () => {
     );
   });
 });
+
+describe('sanitizeHtml tag balance', () => {
+  it('drops closing tags that were never opened, so the page container stays intact', () => {
+    expect(sanitizeHtml('<p>Hi</p></div></div><p>more</p>')).toBe('<p>Hi</p><p>more</p>');
+    const doc = new DOMParser().parseFromString(
+      `<body><main><div id="desc">${sanitizeHtml('x</div></main>y')}</div><p id="after">z</p></main></body>`,
+      'text/html',
+    );
+    expect(doc.querySelector('#desc')?.textContent).toBe('xy');
+    expect(doc.querySelector('main #after')).not.toBeNull();
+  });
+
+  it('closes tags left open, so a link does not swallow the rest of the page', () => {
+    expect(sanitizeHtml('<p>See <a href="https://ok.example">our guide')).toBe(
+      '<p>See <a href="https://ok.example" rel="noopener noreferrer">our guide</a></p>',
+    );
+  });
+
+  it('closes every element left open, including repeated names', () => {
+    expect(sanitizeHtml('<div><p><div>x')).toBe('<div><p><div>x</div></p></div>');
+  });
+
+  it('closes inner tags when an outer one closes first', () => {
+    expect(sanitizeHtml('<b><i>x</b>y</i>')).toBe('<b><i>x</i></b>y');
+  });
+});
+

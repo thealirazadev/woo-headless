@@ -163,8 +163,26 @@ function skipElementContent(input: string, from: number, name: string): number {
   return close === -1 ? input.length : close + 1;
 }
 
-function renderTag(tag: ParsedTag): string {
-  if (tag.closing) return VOID_TAGS.has(tag.name) ? '' : `</${tag.name}>`;
+/**
+ * Closing tags are emitted only for elements this sanitizer opened, innermost first. The
+ * output is placed inside the page's own markup (server-rendered via
+ * dangerouslySetInnerHTML), so a stray `</div>` would close the page's container and an
+ * unclosed `<a>` would turn the rest of the page into a link.
+ */
+function renderClosingTag(name: string, open: string[]): string {
+  if (VOID_TAGS.has(name)) return '';
+  const at = open.lastIndexOf(name);
+  if (at === -1) return '';
+  return open
+    .splice(at)
+    .reverse()
+    .map((openName) => `</${openName}>`)
+    .join('');
+}
+
+function renderTag(tag: ParsedTag, open: string[]): string {
+  if (tag.closing) return renderClosingTag(tag.name, open);
+  if (!VOID_TAGS.has(tag.name)) open.push(tag.name);
   if (tag.name !== 'a') return `<${tag.name}>`;
 
   const href = (tag.attrs.get('href') ?? '').trim();
@@ -182,7 +200,9 @@ function renderTag(tag: ParsedTag): string {
  *   `href` on links (plus rel="noopener noreferrer");
  * - script/style/iframe and similar elements are dropped with their contents;
  * - every other tag, comment, doctype and processing instruction is dropped;
- * - any "<" or ">" that is not part of a complete tag is escaped as text.
+ * - any "<" or ">" that is not part of a complete tag is escaped as text;
+ * - closing tags with no open element are dropped and elements left open are closed at
+ *   the end, so the fragment cannot close or swallow the markup around it.
  *
  * The last rule matters: an unterminated fragment such as `<img src=x onerror=...`
  * at the end of a description would otherwise be completed by the next ">" in the
@@ -194,6 +214,7 @@ export function sanitizeHtml(html: string): string {
 
   let out = '';
   let i = 0;
+  const open: string[] = [];
   while (i < html.length) {
     const ch = html[i];
 
@@ -233,10 +254,10 @@ export function sanitizeHtml(html: string): string {
       if (!tag.closing) i = skipElementContent(html, i, tag.name);
       continue;
     }
-    if (ALLOWED_TAGS.has(tag.name)) out += renderTag(tag);
+    if (ALLOWED_TAGS.has(tag.name)) out += renderTag(tag, open);
   }
 
-  return out;
+  return out + open.reverse().map((name) => `</${name}>`).join('');
 }
 
 const NAMED_ENTITIES: Record<string, string> = {

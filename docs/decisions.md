@@ -64,6 +64,11 @@ quote-aware attributes, re-emits only the tags it allows, drops comments and unt
 elements, and escapes every other `<` or `>` as text, so its output only ever contains markup it
 wrote itself.
 
+It also keeps that markup balanced. The fragment is server-rendered inside the page's own
+`<div>`, so a stray `</div>` in a description closed the page's container and an unclosed `<a>`
+turned everything after it into a link. A closing tag is now emitted only for an element the
+sanitizer opened (closing any inner ones first), and elements still open at the end are closed.
+
 Testing against a real store showed that WordPress returns names entity-encoded (`Café &amp; Bar`),
 and React escapes them again, so shoppers saw the raw entity. Product and category
 names now pass through `decodeEntities()` and are still rendered as text, never as HTML.
