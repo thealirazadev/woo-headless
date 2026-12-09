@@ -1,5 +1,6 @@
 import { wooGet, WooCommerceError } from '@/lib/woocommerce/client';
 import { mapProduct } from '@/lib/woocommerce/map';
+import { getDisplayPrices, withDisplayPrices } from '@/lib/woocommerce/store-api';
 import type { WcProduct } from '@/lib/woocommerce/types';
 import type { Paginated, Product } from '@/lib/types';
 
@@ -26,6 +27,18 @@ function isListed(raw: WcProduct, searching: boolean): boolean {
 }
 
 /**
+ * wc/v3's `price` is the amount as entered, which leaves out tax when the store enters prices
+ * without tax but displays them with it. The Store API gives the displayed amount; use it
+ * where it answers, and keep the wc/v3 price where it does not.
+ */
+async function atDisplayPrices(products: Product[], fresh = false): Promise<Product[]> {
+  if (products.length === 0) return products;
+  const ids = products.map((product) => product.id);
+  const display = fresh ? await getDisplayPrices(ids, { fresh: true }) : await getDisplayPrices(ids);
+  return withDisplayPrices(products, display);
+}
+
+/**
  * Fetches a page of published products, mapped to the app's domain type. Products the
  * merchant has excluded from this kind of listing are dropped from the page, so a page can
  * hold fewer than `perPage` items; `total` and `totalPages` are the store's own counts.
@@ -44,7 +57,7 @@ export async function getProducts(options: GetProductsOptions = {}): Promise<Pag
 
   const searching = Boolean(options.search);
   return {
-    items: data.filter((raw) => isListed(raw, searching)).map(mapProduct),
+    items: await atDisplayPrices(data.filter((raw) => isListed(raw, searching)).map(mapProduct)),
     total,
     totalPages,
   };
@@ -57,7 +70,8 @@ export async function getProductBySlug(slug: string): Promise<Product> {
   if (!first) {
     throw new WooCommerceError('Product not found', 404, 'not_found');
   }
-  return mapProduct(first);
+  const [product] = await atDisplayPrices([mapProduct(first)]);
+  return product as Product;
 }
 
 /** The most ids one cart refresh may ask for: the REST API's own `per_page` ceiling. */
@@ -76,5 +90,5 @@ export async function getProductsByIds(ids: number[]): Promise<Product[]> {
     { include: ids.join(','), per_page: ids.length, status: 'publish' },
     { fresh: true },
   );
-  return data.filter((raw) => wanted.has(raw.id)).map(mapProduct);
+  return atDisplayPrices(data.filter((raw) => wanted.has(raw.id)).map(mapProduct), true);
 }

@@ -136,9 +136,9 @@ Product {
   name: string
   permalink: string          // link back to the store product page
   priceHtml: string          // WooCommerce-provided formatted price (price_html)
-  price: string              // numeric string from `price`
-  regularPrice: string       // `regular_price`
-  salePrice: string | null   // `sale_price` or null
+  price: string              // displayed price from the Store API, else wc/v3 `price`
+  regularPrice: string       // Store API `regular_price`, else wc/v3 `regular_price`
+  salePrice: string | null   // Store API `sale_price`, else wc/v3 `sale_price`; null when not on sale
   onSale: boolean            // `on_sale`
   currency?: string          // if available from store settings; else formatted via priceHtml
   description: string         // sanitized `description` (detail page)

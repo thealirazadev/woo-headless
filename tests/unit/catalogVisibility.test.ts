@@ -6,6 +6,11 @@ vi.mock('@/lib/woocommerce/client', async (importOriginal) => {
   return { ...actual, wooGet: vi.fn() };
 });
 
+vi.mock('@/lib/woocommerce/store-api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/woocommerce/store-api')>();
+  return { ...actual, getDisplayPrices: vi.fn().mockResolvedValue(new Map()) };
+});
+
 import { wooGet } from '@/lib/woocommerce/client';
 import { getProductBySlug, getProducts } from '@/lib/woocommerce/products';
 

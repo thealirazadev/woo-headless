@@ -6,7 +6,13 @@ vi.mock('@/lib/woocommerce/client', async (importOriginal) => {
   return { ...actual, wooGet: vi.fn() };
 });
 
+vi.mock('@/lib/woocommerce/store-api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/woocommerce/store-api')>();
+  return { ...actual, getDisplayPrices: vi.fn().mockResolvedValue(new Map()) };
+});
+
 import { wooGet, WooCommerceError } from '@/lib/woocommerce/client';
+import { getDisplayPrices } from '@/lib/woocommerce/store-api';
 import { getProductBySlug, getProducts, getProductsByIds } from '@/lib/woocommerce/products';
 import {
   getCategories,
@@ -192,5 +198,41 @@ describe('getProductsByIds', () => {
   it('makes no request for an empty list', async () => {
     expect(await getProductsByIds([])).toEqual([]);
     expect(wooGet).not.toHaveBeenCalled();
+  });
+});
+
+describe('displayed prices', () => {
+  beforeEach(() => {
+    vi.mocked(wooGet).mockReset();
+    vi.mocked(getDisplayPrices).mockReset();
+  });
+
+  const taxed = new Map([[7, { price: '9.60', regularPrice: '9.60', salePrice: '9.60' }]]);
+
+  it('lists products at the price the store displays', async () => {
+    respond([rawProduct]);
+    vi.mocked(getDisplayPrices).mockResolvedValue(taxed);
+    const result = await getProducts();
+    expect(getDisplayPrices).toHaveBeenCalledWith([7]);
+    expect(result.items[0]?.price).toBe('9.60');
+  });
+
+  it('shows a product page at the price the store displays', async () => {
+    respond([rawProduct]);
+    vi.mocked(getDisplayPrices).mockResolvedValue(taxed);
+    expect((await getProductBySlug('mug')).price).toBe('9.60');
+  });
+
+  it('refreshes the cart with the displayed price, uncached', async () => {
+    respond([rawProduct]);
+    vi.mocked(getDisplayPrices).mockResolvedValue(taxed);
+    expect((await getProductsByIds([7]))[0]?.price).toBe('9.60');
+    expect(getDisplayPrices).toHaveBeenCalledWith([7], { fresh: true });
+  });
+
+  it('keeps the REST price when the Store API gives none', async () => {
+    respond([rawProduct]);
+    vi.mocked(getDisplayPrices).mockResolvedValue(new Map());
+    expect((await getProducts()).items[0]?.price).toBe('8');
   });
 });

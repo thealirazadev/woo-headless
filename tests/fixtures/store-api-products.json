@@ -1,0 +1,56 @@
+[
+  {
+    "id": 7,
+    "name": "Mug",
+    "slug": "mug",
+    "prices": {
+      "currency_code": "GBP",
+      "currency_symbol": "£",
+      "currency_minor_unit": 2,
+      "currency_decimal_separator": ".",
+      "currency_thousand_separator": ",",
+      "currency_prefix": "£",
+      "currency_suffix": "",
+      "price": "1200",
+      "regular_price": "1200",
+      "sale_price": "1200",
+      "price_range": null
+    }
+  },
+  {
+    "id": 8,
+    "name": "Lamp",
+    "slug": "lamp",
+    "prices": {
+      "currency_code": "GBP",
+      "currency_symbol": "£",
+      "currency_minor_unit": 2,
+      "currency_decimal_separator": ".",
+      "currency_thousand_separator": ",",
+      "currency_prefix": "£",
+      "currency_suffix": "",
+      "price": "2400",
+      "regular_price": "3000",
+      "sale_price": "2400",
+      "price_range": null
+    }
+  },
+  {
+    "id": 9,
+    "name": "Pin",
+    "slug": "pin",
+    "prices": {
+      "currency_code": "JPY",
+      "currency_symbol": "¥",
+      "currency_minor_unit": 0,
+      "currency_decimal_separator": ".",
+      "currency_thousand_separator": ",",
+      "currency_prefix": "¥",
+      "currency_suffix": "",
+      "price": "550",
+      "regular_price": "550",
+      "sale_price": "550",
+      "price_range": null
+    }
+  }
+]

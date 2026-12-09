@@ -46,6 +46,24 @@ Used by the product detail page. Same fields as above for one product. If the ap
 - `200` -> map to `Product`.
 - `404` -> route calls `notFound()` (app 404 page).
 
+### Displayed prices — `GET /wp-json/wc/store/v1/products?include={ids}&per_page={n}` (Store API)
+
+wc/v3's `price` is the amount as entered in the product editor. A store that enters prices without
+tax but displays them with tax ("Display prices in the shop: Including tax") therefore showed
+untaxed prices here. After each wc/v3 product read (listing, product page, cart refresh) the app
+asks the public Store API for the same ids and uses its `prices.price`, `prices.regular_price`
+and `prices.sale_price`, which WooCommerce computes with or without tax to match that setting.
+They are integer strings in minor units (`"1105"` with `currency_minor_unit: 2` is 11.05) and are
+converted with string arithmetic. No credentials are sent: the Store API is public.
+
+The Store API is optional. When it is disabled, blocked, slow (8 s timeout, no retry), answers
+something other than the documented array, or leaves a product out (for example one it does not
+expose), that product keeps its wc/v3 price, so tax may again be missing from it. A product with
+no wc/v3 price keeps none, so it stays unpurchasable. The cart refresh reads it uncached, catalog
+reads cache it for 60 seconds like wc/v3. Tests use a fixture in the documented response shape
+(`tests/fixtures/store-api-products.json`); this was not checked against a live store with tax
+display set to inclusive.
+
 ### Cart refresh — `GET /wp-json/wc/v3/products?include={ids}&per_page={n}&status=publish`
 
 Used by `POST /api/cart/refresh` to re-check the products in a shopper's cart: at most 100 ids per

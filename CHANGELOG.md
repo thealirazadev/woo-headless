@@ -5,6 +5,10 @@
 Tested end to end against a real WooCommerce 11.3 store (Docker, HTTPS, read-only key).
 
 ### Fixed
+- A store that enters prices without tax but displays them with tax showed untaxed prices
+  here, because wc/v3's `price` is the amount as entered. Product listings, product pages and
+  the cart refresh now use the displayed price from the public Store API
+  (`/wc/store/v1/products`), and fall back to the wc/v3 price when it does not answer.
 - The cart kept the price and stock a product had when it was added, so a shopper could see
   an old price, or reach checkout with something sold out, and only find out at the store.
   The cart page and the Checkout button now re-check every line against the store (one
