@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CartLineItem } from '@/components/cart/CartLineItem';
@@ -56,5 +56,31 @@ describe('CartLineItem', () => {
     render(<CartLineItem item={item} />);
     await user.click(screen.getByText('Remove'));
     expect(useCartStore.getState().items).toHaveLength(0);
+  });
+
+  describe('thumbnail', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('serves an allowed store image through the optimizer', () => {
+      vi.stubEnv(
+        'STORE_IMAGE_PATTERNS',
+        JSON.stringify([{ protocol: 'https', hostname: 'store.example.com' }]),
+      );
+      const src = 'https://store.example.com/wp-content/uploads/w.jpg';
+      render(<CartLineItem item={{ ...item, image: { src, alt: 'Widget photo' } }} />);
+      expect(screen.getByAltText('Widget photo').getAttribute('src')).toMatch(/^\/_next\/image\?/);
+    });
+
+    it('loads an image from a host outside the allowlist directly', () => {
+      vi.stubEnv(
+        'STORE_IMAGE_PATTERNS',
+        JSON.stringify([{ protocol: 'https', hostname: 'store.example.com' }]),
+      );
+      const src = 'https://media.othercdn.net/w.jpg';
+      render(<CartLineItem item={{ ...item, image: { src, alt: 'Widget photo' } }} />);
+      expect(screen.getByAltText('Widget photo')).toHaveAttribute('src', src);
+    });
   });
 });

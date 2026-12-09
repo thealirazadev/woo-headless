@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -10,6 +9,7 @@ import type { Product } from '@/lib/types';
 import { Price } from '@/components/ui/Price';
 import { StockBadge } from '@/components/product/StockBadge';
 import { AddToCartButton } from '@/components/product/AddToCartButton';
+import { StoreImage } from '@/components/ui/StoreImage';
 
 export const revalidate = 60;
 
@@ -65,7 +65,7 @@ export default async function ProductPage({
   return (
     <div className="mx-auto grid max-w-5xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-2">
       <div className="relative aspect-square w-full overflow-hidden rounded-md bg-surface-2">
-        <Image
+        <StoreImage
           src={image.src}
           alt={image.alt}
           fill

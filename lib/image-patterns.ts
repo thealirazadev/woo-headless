@@ -7,6 +7,8 @@
  * the store's media needs.
  */
 
+import { hasRemoteMatch } from 'next/dist/shared/lib/match-remote-pattern';
+
 export interface StoreImagePattern {
   protocol: 'https';
   hostname: string;
@@ -32,4 +34,39 @@ export function storeImagePatterns(storeUrl: string | undefined): StoreImagePatt
       pathname: `/${hostname}/**`,
     })),
   ];
+}
+
+/**
+ * The patterns next.config.ts hands to next/image, inlined into both bundles through its `env`
+ * block so client components see the same list the optimizer enforces. Empty when unset.
+ */
+export function configuredImagePatterns(): StoreImagePattern[] {
+  const raw = process.env.STORE_IMAGE_PATTERNS;
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as StoreImagePattern[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Whether next/image may send `src` through this app's optimizer. Local files and URLs matched
+ * by the allowlist can; any other host would get a 400 from `/_next/image` and render as a
+ * broken image, so those are shown unoptimized, straight from their own host. Uses Next's own
+ * matcher so the answer is exactly what the optimizer will decide.
+ */
+export function isOptimizableImage(
+  src: string,
+  patterns: StoreImagePattern[] = configuredImagePatterns(),
+): boolean {
+  if (src.startsWith('/') && !src.startsWith('//')) return true;
+  let url: URL;
+  try {
+    url = new URL(src.startsWith('//') ? `https:${src}` : src);
+  } catch {
+    return false;
+  }
+  return hasRemoteMatch([], patterns, url);
 }

@@ -1,10 +1,14 @@
 import type { NextConfig } from 'next';
 import { storeImagePatterns } from './lib/image-patterns';
 
+// The store's own media host, plus Jetpack's image CDN only for the store's own files.
+const imagePatterns = storeImagePatterns(process.env.WOOCOMMERCE_STORE_URL);
+
 const nextConfig: NextConfig = {
+  // Inlined into both bundles so StoreImage can tell which hosts the optimizer accepts.
+  env: { STORE_IMAGE_PATTERNS: JSON.stringify(imagePatterns) },
   images: {
-    // The store's own media host, plus Jetpack's image CDN only for the store's own files.
-    remotePatterns: storeImagePatterns(process.env.WOOCOMMERCE_STORE_URL),
+    remotePatterns: imagePatterns,
   },
 };
 

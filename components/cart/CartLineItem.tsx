@@ -1,12 +1,12 @@
 'use client';
 
-import Image from 'next/image';
 import type { ReactElement } from 'react';
 import type { CartItem } from '@/lib/types';
 import { useCartStore } from '@/lib/cart/store';
 import { getLineTotal } from '@/lib/cart/selectors';
 import { MAX_LINE_QUANTITY } from '@/lib/cart/validate';
 import { formatPrice } from '@/lib/format';
+import { StoreImage } from '@/components/ui/StoreImage';
 
 interface CartLineItemProps {
   item: CartItem;
@@ -21,7 +21,7 @@ export function CartLineItem({ item }: CartLineItemProps): ReactElement {
   return (
     <li className="flex gap-3 border-b border-border py-4 last:border-b-0">
       <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-md bg-surface-2">
-        <Image src={image.src} alt={image.alt} fill sizes="64px" className="object-cover" />
+        <StoreImage src={image.src} alt={image.alt} fill sizes="64px" className="object-cover" />
       </div>
       <div className="flex flex-1 flex-col gap-1">
         <span className="text-sm font-medium text-fg">{item.name}</span>

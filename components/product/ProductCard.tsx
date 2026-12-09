@@ -1,9 +1,9 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
 import type { Product } from '@/lib/types';
 import { Price } from '@/components/ui/Price';
 import { AddToCartButton } from '@/components/product/AddToCartButton';
+import { StoreImage } from '@/components/ui/StoreImage';
 
 interface ProductCardProps {
   product: Product;
@@ -28,7 +28,7 @@ export function ProductCard({ product }: ProductCardProps): ReactElement {
           focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
       >
         <div className="relative aspect-square w-full overflow-hidden bg-surface-2">
-          <Image
+          <StoreImage
             src={image.src}
             alt={image.alt}
             fill

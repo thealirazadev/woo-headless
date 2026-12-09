@@ -5,6 +5,10 @@
 Tested end to end against a real WooCommerce 11.3 store (Docker, HTTPS, read-only key).
 
 ### Fixed
+- Product and cart images hosted outside the store's own media host (an offloaded media
+  bucket or another CDN) rendered as broken images in production, because the image
+  optimizer refuses hosts outside `images.remotePatterns`. Those images now load directly from
+  their host, unoptimized; the store host and its Jetpack CDN copies are still optimized.
 - The cart let a shopper add more than the store sells: 99 of a product sold individually,
   or more than the stock on hand when stock is managed without backorders. WooCommerce then
   cut the quantity to 1 or refused the line at checkout. The cart now stops at the store's
