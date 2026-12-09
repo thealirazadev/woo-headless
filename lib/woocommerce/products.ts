@@ -59,3 +59,22 @@ export async function getProductBySlug(slug: string): Promise<Product> {
   }
   return mapProduct(first);
 }
+
+/** The most ids one cart refresh may ask for: the REST API's own `per_page` ceiling. */
+export const MAX_PRODUCTS_BY_ID = 100;
+
+/**
+ * Current data for the published products with these ids, in one uncached request, for the
+ * cart refresh. Ids the store does not return (deleted, unpublished, private) are simply
+ * absent. Catalog visibility does not matter here: a hidden product can still be bought.
+ */
+export async function getProductsByIds(ids: number[]): Promise<Product[]> {
+  if (ids.length === 0) return [];
+  const wanted = new Set(ids);
+  const { data } = await wooGet<WcProduct[]>(
+    '/products',
+    { include: ids.join(','), per_page: ids.length, status: 'publish' },
+    { fresh: true },
+  );
+  return data.filter((raw) => wanted.has(raw.id)).map(mapProduct);
+}

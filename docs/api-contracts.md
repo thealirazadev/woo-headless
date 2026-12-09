@@ -46,6 +46,14 @@ Used by the product detail page. Same fields as above for one product. If the ap
 - `200` -> map to `Product`.
 - `404` -> route calls `notFound()` (app 404 page).
 
+### Cart refresh — `GET /wp-json/wc/v3/products?include={ids}&per_page={n}&status=publish`
+
+Used by `POST /api/cart/refresh` to re-check the products in a shopper's cart: at most 100 ids per
+request (the cart batches larger carts), sent with `cache: 'no-store'` so the answer is not up to
+a minute old like catalog reads. Fields read: `price`, `stock_status`, `purchasable`,
+`sold_individually`, `manage_stock`, `stock_quantity`, `backorders_allowed`. An id missing from
+the answer is treated as no longer for sale.
+
 ### 3. Product categories — `GET /wp-json/wc/v3/products/categories`
 
 Used by the categories index and to resolve a category slug to an id for filtering.

@@ -8,6 +8,7 @@ import { getSubtotal } from '@/lib/cart/selectors';
 import { formatPrice } from '@/lib/format';
 import { CartLineItem } from '@/components/cart/CartLineItem';
 import { CheckoutButton } from '@/components/cart/CheckoutButton';
+import { CartChangesNotice } from '@/components/cart/CartChangesNotice';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Button } from '@/components/ui/Button';
 
@@ -92,6 +93,7 @@ export function CartDrawer({ storeBaseUrl }: CartDrawerProps): ReactElement | nu
             Close
           </button>
         </div>
+        <CartChangesNotice />
         {cartItems.length === 0 ? (
           <div className="mt-6">
             <EmptyState

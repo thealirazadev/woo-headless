@@ -5,6 +5,13 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { CartItem } from '@/lib/types';
 import { clampQuantity, sanitizeCartItems, toMaxQuantity } from '@/lib/cart/validate';
+import {
+  applyCartRefresh,
+  fetchCartSnapshot,
+  MAX_REFRESH_IDS,
+  type CartChange,
+  type CartSnapshot,
+} from '@/lib/cart/refresh';
 
 const CART_STORAGE_KEY = 'woo-headless-cart';
 
@@ -26,6 +33,10 @@ interface CartState {
   updateQuantity: (productId: number, quantity: number) => void;
   removeItem: (productId: number) => void;
   clear: () => void;
+  /** What the last refresh against the store changed; shown until dismissed. Not persisted. */
+  cartChanges: CartChange[];
+  applySnapshot: (snapshot: CartSnapshot) => CartChange[];
+  dismissCartChanges: () => void;
   openDrawer: () => void;
   closeDrawer: () => void;
 }
@@ -60,7 +71,7 @@ function withLimit(item: CartItem, quantity: number, limit: number | undefined):
 
 export const useCartStore = create<CartState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       items: [],
       isDrawerOpen: false,
       addItem: (input) =>
@@ -110,6 +121,15 @@ export const useCartStore = create<CartState>()(
       removeItem: (productId) =>
         set((state) => ({ items: state.items.filter((item) => item.productId !== productId) })),
       clear: () => set({ items: [] }),
+      cartChanges: [],
+      applySnapshot: (snapshot) => {
+        // Applied to the lines as they are now, not as they were when the request went out,
+        // so a quantity changed while it was in flight is kept.
+        const { items, changes } = applyCartRefresh(get().items, snapshot);
+        set({ items, cartChanges: changes });
+        return changes;
+      },
+      dismissCartChanges: () => set({ cartChanges: [] }),
       openDrawer: () => set({ isDrawerOpen: true }),
       closeDrawer: () => set({ isDrawerOpen: false }),
     }),
@@ -137,4 +157,22 @@ export function useCartHydrated(): boolean {
   }, []);
 
   return hydrated;
+}
+
+/**
+ * Re-checks every cart line against the store's current price and stock and applies the
+ * result (see applyCartRefresh). Resolves to what changed, or null when the store could not
+ * be asked, in which case the cart is left as it is.
+ */
+export async function refreshCart(): Promise<CartChange[] | null> {
+  const ids = useCartStore.getState().items.map((item) => item.productId);
+  if (ids.length === 0) return [];
+
+  const snapshot: CartSnapshot = {};
+  for (let start = 0; start < ids.length; start += MAX_REFRESH_IDS) {
+    const part = await fetchCartSnapshot(ids.slice(start, start + MAX_REFRESH_IDS));
+    if (part === null) return null;
+    Object.assign(snapshot, part);
+  }
+  return useCartStore.getState().applySnapshot(snapshot);
 }

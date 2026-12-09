@@ -5,6 +5,12 @@
 Tested end to end against a real WooCommerce 11.3 store (Docker, HTTPS, read-only key).
 
 ### Fixed
+- The cart kept the price and stock a product had when it was added, so a shopper could see
+  an old price, or reach checkout with something sold out, and only find out at the store.
+  The cart page and the Checkout button now re-check every line against the store (one
+  uncached request through `POST /api/cart/refresh`): changed prices are updated, quantities
+  above the stock on hand are cut, products no longer sold are removed, and a notice says
+  what changed before the shopper leaves for checkout.
 - Product and cart images hosted outside the store's own media host (an offloaded media
   bucket or another CDN) rendered as broken images in production, because the image
   optimizer refuses hosts outside `images.remotePatterns`. Those images now load directly from

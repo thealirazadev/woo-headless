@@ -7,7 +7,7 @@ vi.mock('@/lib/woocommerce/client', async (importOriginal) => {
 });
 
 import { wooGet, WooCommerceError } from '@/lib/woocommerce/client';
-import { getProductBySlug, getProducts } from '@/lib/woocommerce/products';
+import { getProductBySlug, getProducts, getProductsByIds } from '@/lib/woocommerce/products';
 import {
   getCategories,
   getCategoryBySlug,
@@ -169,5 +169,28 @@ describe('categories', () => {
     respond([]);
     const error = await getCategoryBySlug('nope').catch((e: unknown) => e);
     expect((error as WooCommerceError).code).toBe('not_found');
+  });
+});
+
+describe('getProductsByIds', () => {
+  beforeEach(() => {
+    vi.mocked(wooGet).mockReset();
+  });
+
+  it('fetches the published products with those ids, fresh, in one request', async () => {
+    respond([rawProduct, { ...rawProduct, id: 99, slug: 'other' }]);
+    const result = await getProductsByIds([7, 8]);
+    expect(wooGet).toHaveBeenCalledWith(
+      '/products',
+      { include: '7,8', per_page: 2, status: 'publish' },
+      { fresh: true },
+    );
+    // A product the store sent but nobody asked for is ignored.
+    expect(result.map((product) => product.id)).toEqual([7]);
+  });
+
+  it('makes no request for an empty list', async () => {
+    expect(await getProductsByIds([])).toEqual([]);
+    expect(wooGet).not.toHaveBeenCalled();
   });
 });

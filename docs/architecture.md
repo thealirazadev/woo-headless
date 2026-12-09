@@ -174,10 +174,10 @@ CartItem {
   productId: number
   slug: string
   name: string
-  priceAtAdd: string         // captured numeric price when added
+  priceAtAdd: string         // numeric price when added, replaced by the store's on refresh
   image: { src: string; alt: string } | null
   quantity: number           // integer, 1 to maxQuantity or 99 (MAX_LINE_QUANTITY)
-  maxQuantity?: number       // the product's own limit when it was added, if it has one
+  maxQuantity?: number       // the product's own limit when last checked, if it has one
 }
 
 Cart {
@@ -187,7 +187,9 @@ Cart {
 
 The persisted copy is untrusted: on rehydration `sanitizeCartItems()` in `lib/cart/validate.ts` drops lines that cannot be read, clamps quantities, merges repeated product ids and replaces images that are not https or root-relative with the placeholder.
 
-Derived (in `lib/cart/selectors.ts`): `itemCount`, `subtotal`, per-line `lineTotal`. The cart shows `priceAtAdd`, the price captured when the line was added; it is not re-checked against the catalog afterwards, so a price changed in the store since then shows the old value until checkout. Authoritative pricing and totals are computed by WooCommerce at checkout, and the cart says so ("Shipping and taxes are calculated at checkout").
+Derived (in `lib/cart/selectors.ts`): `itemCount`, `subtotal`, per-line `lineTotal`. The cart shows `priceAtAdd`, the price captured when the line was added, until the cart is re-checked against the store.
+
+The cart is re-checked when the cart page loads and when the shopper presses Checkout (`refreshCart()` in `lib/cart/store.ts`). The browser posts the product ids to `POST /api/cart/refresh` (`app/api/cart/refresh/route.ts`), which reads those products from the store with one uncached `GET /products?include=...` and returns only price, stock status, `purchasable` and the quantity limit. `applyCartRefresh()` in `lib/cart/refresh.ts` then replaces a changed price, cuts a quantity above the stock on hand, and removes a product the store no longer sells (out of stock, not purchasable, no price, or no longer published). Anything it changed is listed above the cart in the page and the drawer (`CartChangesNotice`). At Checkout, a change keeps the shopper on the page to read it; a second press hands off the cart as it now stands. When the store cannot be asked, the cart is left as it is and checkout goes ahead. Authoritative pricing and totals are still computed by WooCommerce at checkout, and the cart says so ("Shipping and taxes are calculated at checkout").
 
 ## Where state lives
 

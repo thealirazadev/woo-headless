@@ -262,6 +262,27 @@ describe('wooGet', () => {
     const { wooGet } = await import('@/lib/woocommerce/client');
     await expect(wooGet('/products')).resolves.toMatchObject({ total: 0, totalPages: 0 });
   });
+
+  it('caches catalog reads for 60 seconds and skips the cache when asked for fresh data', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: headers({}),
+      json: async () => [],
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { wooGet } = await import('@/lib/woocommerce/client');
+    await wooGet('/products');
+    await wooGet('/products', {}, { fresh: true });
+
+    const cached = fetchMock.mock.calls[0]?.[1] as RequestInit & { next?: unknown };
+    const fresh = fetchMock.mock.calls[1]?.[1] as RequestInit & { next?: unknown };
+    expect(cached.next).toEqual({ revalidate: 60 });
+    expect(cached.cache).toBeUndefined();
+    expect(fresh.cache).toBe('no-store');
+    expect(fresh.next).toBeUndefined();
+  });
 });
 
 describe('retry timing', () => {
@@ -287,4 +308,5 @@ describe('retry timing', () => {
     expect(retryDelayMs(1, 1500)).toBe(1500);
     expect(retryDelayMs(1, 30_000)).toBeNull();
   });
+
 });

@@ -94,7 +94,20 @@ function buildUrl(storeUrl: string, path: string, params: QueryParams): URL {
   return url;
 }
 
-async function attemptOnce<T>(url: URL, auth: string, loggablePath: string): Promise<AttemptOutcome<T>> {
+export interface WooGetOptions {
+  /**
+   * Skip the 60-second fetch cache and ask the store directly. For checks that must see the
+   * current price and stock (the cart refresh), never for catalog pages.
+   */
+  fresh?: boolean;
+}
+
+async function attemptOnce<T>(
+  url: URL,
+  auth: string,
+  loggablePath: string,
+  fresh: boolean,
+): Promise<AttemptOutcome<T>> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
   const startedAt = Date.now();
@@ -104,7 +117,7 @@ async function attemptOnce<T>(url: URL, auth: string, loggablePath: string): Pro
     response = await fetch(url, {
       headers: { Authorization: `Basic ${auth}` },
       signal: controller.signal,
-      next: { revalidate: 60 },
+      ...(fresh ? { cache: 'no-store' as const } : { next: { revalidate: 60 } }),
     });
   } catch (err) {
     clearTimeout(timeout);
@@ -248,14 +261,18 @@ async function attemptOnce<T>(url: URL, auth: string, loggablePath: string): Pro
  * after the server's Retry-After when that is short enough. Timeouts, auth failures,
  * 404s and malformed bodies are not retried.
  */
-export async function wooGet<T>(path: string, params: QueryParams = {}): Promise<RequestResult<T>> {
+export async function wooGet<T>(
+  path: string,
+  params: QueryParams = {},
+  options: WooGetOptions = {},
+): Promise<RequestResult<T>> {
   const { storeUrl, consumerKey, consumerSecret } = getServerEnv();
   const url = buildUrl(storeUrl, path, params);
   const auth = Buffer.from(`${consumerKey}:${consumerSecret}`).toString('base64');
   const loggablePath = redactUrl(url.toString());
 
   for (let attempt = 1; ; attempt += 1) {
-    const outcome = await attemptOnce<T>(url, auth, loggablePath);
+    const outcome = await attemptOnce<T>(url, auth, loggablePath, options.fresh ?? false);
     if (outcome.ok) return outcome.result;
 
     const delayMs =
