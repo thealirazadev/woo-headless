@@ -5,6 +5,9 @@
 Tested end to end against a real WooCommerce 11.3 store (Docker, HTTPS, read-only key).
 
 ### Fixed
+- A product added to the cart while a cart re-check was still waiting for the store was
+  removed as "no longer available", because the store's answer did not mention it. Only the
+  lines the re-check asked about are changed now.
 - A store that enters prices without tax but displays them with tax showed untaxed prices
   here, because wc/v3's `price` is the amount as entered. Product listings, product pages and
   the cart refresh now use the displayed price from the public Store API
