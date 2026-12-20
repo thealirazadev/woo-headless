@@ -76,6 +76,19 @@ describe('applyCartRefresh', () => {
     const result = applyCartRefresh([mug], { 7: fresh({ stockStatus: 'onbackorder' }) });
     expect(result.items).toEqual([mug]);
   });
+
+  it('leaves a line alone when the snapshot was not asked about it', () => {
+    const cup: CartItem = { ...mug, productId: 8, name: 'Cup' };
+    const result = applyCartRefresh(
+      [mug, cup],
+      { 7: fresh({ price: '9.50' }) },
+      new Set([7]),
+    );
+    expect(result.items).toEqual([{ ...mug, priceAtAdd: '9.50' }, cup]);
+    expect(result.changes.map((change) => [change.kind, change.productId])).toEqual([
+      ['price', 7],
+    ]);
+  });
 });
 
 describe('describeCartChange', () => {
@@ -184,6 +197,21 @@ describe('refreshCart', () => {
     expect(await refreshCart()).toEqual([]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(useCartStore.getState().items).toHaveLength(150);
+  });
+
+  it('keeps a line added while the check was in flight', async () => {
+    const cup: CartItem = { ...mug, productId: 8, name: 'Cup' };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => {
+        // The shopper adds a product before the store answers for the mug.
+        useCartStore.setState({ items: [mug, cup] });
+        return { ok: true, json: async () => ({ products: { 7: fresh() } }) };
+      }),
+    );
+
+    expect(await refreshCart()).toEqual([]);
+    expect(useCartStore.getState().items).toEqual([mug, cup]);
   });
 
   it('does not call the store for an empty cart', async () => {

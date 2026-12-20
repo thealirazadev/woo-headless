@@ -40,15 +40,25 @@ function canBuy(line: FreshLine | undefined): line is FreshLine {
  * added at, a quantity above the stock on hand (or a sold-individually limit) is cut to it, and
  * a product the store no longer sells is removed. Returns the new lines and what changed, so
  * the shopper can be told before checkout instead of finding out at the store.
+ *
+ * `checked` is the set of product ids the snapshot was requested for. A line outside it (one
+ * added while the request was in flight) was never asked about, so it is kept as it is rather
+ * than taken for a product the store no longer offers. Without it, every line is checked.
  */
 export function applyCartRefresh(
   items: CartItem[],
   snapshot: CartSnapshot,
+  checked?: ReadonlySet<number>,
 ): { items: CartItem[]; changes: CartChange[] } {
   const changes: CartChange[] = [];
   const next: CartItem[] = [];
 
   for (const item of items) {
+    if (checked && !checked.has(item.productId)) {
+      next.push(item);
+      continue;
+    }
+
     const line = snapshot[item.productId];
     if (!canBuy(line)) {
       changes.push({ kind: 'removed', productId: item.productId, name: item.name });

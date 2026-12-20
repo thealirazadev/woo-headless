@@ -35,7 +35,8 @@ interface CartState {
   clear: () => void;
   /** What the last refresh against the store changed; shown until dismissed. Not persisted. */
   cartChanges: CartChange[];
-  applySnapshot: (snapshot: CartSnapshot) => CartChange[];
+  /** `checked`: the ids the snapshot was requested for (see applyCartRefresh). */
+  applySnapshot: (snapshot: CartSnapshot, checked?: ReadonlySet<number>) => CartChange[];
   dismissCartChanges: () => void;
   openDrawer: () => void;
   closeDrawer: () => void;
@@ -122,10 +123,11 @@ export const useCartStore = create<CartState>()(
         set((state) => ({ items: state.items.filter((item) => item.productId !== productId) })),
       clear: () => set({ items: [] }),
       cartChanges: [],
-      applySnapshot: (snapshot) => {
+      applySnapshot: (snapshot, checked) => {
         // Applied to the lines as they are now, not as they were when the request went out,
-        // so a quantity changed while it was in flight is kept.
-        const { items, changes } = applyCartRefresh(get().items, snapshot);
+        // so a quantity changed while it was in flight is kept, and a line added meanwhile
+        // (outside `checked`) is left alone instead of being removed as unavailable.
+        const { items, changes } = applyCartRefresh(get().items, snapshot, checked);
         set({ items, cartChanges: changes });
         return changes;
       },
@@ -174,5 +176,5 @@ export async function refreshCart(): Promise<CartChange[] | null> {
     if (part === null) return null;
     Object.assign(snapshot, part);
   }
-  return useCartStore.getState().applySnapshot(snapshot);
+  return useCartStore.getState().applySnapshot(snapshot, new Set(ids));
 }
