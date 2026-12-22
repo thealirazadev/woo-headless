@@ -30,31 +30,31 @@ describe('CartLineItem', () => {
 
   it('disables the decrease control at quantity 1', () => {
     render(<CartLineItem item={{ ...item, quantity: 1 }} />);
-    expect(screen.getByLabelText('Decrease quantity')).toBeDisabled();
+    expect(screen.getByLabelText('Decrease quantity of Widget')).toBeDisabled();
   });
 
   it('disables the increase control at the maximum quantity', () => {
     render(<CartLineItem item={{ ...item, quantity: MAX_LINE_QUANTITY }} />);
-    expect(screen.getByLabelText('Increase quantity')).toBeDisabled();
-    expect(screen.getByLabelText('Decrease quantity')).toBeEnabled();
+    expect(screen.getByLabelText('Increase quantity of Widget')).toBeDisabled();
+    expect(screen.getByLabelText('Decrease quantity of Widget')).toBeEnabled();
   });
 
   it("disables the increase control at the line's own limit", () => {
     render(<CartLineItem item={{ ...item, quantity: 1, maxQuantity: 1 }} />);
-    expect(screen.getByLabelText('Increase quantity')).toBeDisabled();
+    expect(screen.getByLabelText('Increase quantity of Widget')).toBeDisabled();
   });
 
   it('increases the quantity in the store when clicking +', async () => {
     const user = userEvent.setup();
     render(<CartLineItem item={item} />);
-    await user.click(screen.getByLabelText('Increase quantity'));
+    await user.click(screen.getByLabelText('Increase quantity of Widget'));
     expect(useCartStore.getState().items.find((i) => i.productId === 1)?.quantity).toBe(3);
   });
 
   it('removes the item from the store when clicking Remove', async () => {
     const user = userEvent.setup();
     render(<CartLineItem item={item} />);
-    await user.click(screen.getByText('Remove'));
+    await user.click(screen.getByRole('button', { name: 'Remove Widget' }));
     expect(useCartStore.getState().items).toHaveLength(0);
   });
 

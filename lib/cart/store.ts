@@ -29,6 +29,8 @@ export interface AddToCartInput {
 interface CartState {
   items: CartItem[];
   isDrawerOpen: boolean;
+  /** What the live region last announced: set by addItem only. Not persisted. */
+  announcement: string;
   addItem: (input: AddToCartInput) => void;
   updateQuantity: (productId: number, quantity: number) => void;
   removeItem: (productId: number) => void;
@@ -75,14 +77,17 @@ export const useCartStore = create<CartState>()(
     (set, get) => ({
       items: [],
       isDrawerOpen: false,
+      announcement: '',
       addItem: (input) =>
         set((state) => {
           const maxQuantity = toMaxQuantity(input.maxQuantity);
           const quantity = clampQuantity(input.quantity ?? 1, maxQuantity);
           const existing = state.items.find((item) => item.productId === input.productId);
+          const announcement = `Added ${input.name} to cart`;
 
           if (!existing) {
             return {
+              announcement,
               items: [
                 ...state.items,
                 {
@@ -99,6 +104,7 @@ export const useCartStore = create<CartState>()(
           }
 
           return {
+            announcement,
             items: state.items.map((item) =>
               item.productId === input.productId
                 ? withLimit(

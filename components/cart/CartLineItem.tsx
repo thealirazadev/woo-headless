@@ -29,7 +29,7 @@ export function CartLineItem({ item }: CartLineItemProps): ReactElement {
         <div className="mt-1 flex items-center gap-2">
           <button
             type="button"
-            aria-label="Decrease quantity"
+            aria-label={`Decrease quantity of ${item.name}`}
             disabled={item.quantity <= 1}
             onClick={() => updateQuantity(item.productId, item.quantity - 1)}
             className="flex h-7 w-7 items-center justify-center rounded-md border border-border
@@ -42,7 +42,7 @@ export function CartLineItem({ item }: CartLineItemProps): ReactElement {
           </span>
           <button
             type="button"
-            aria-label="Increase quantity"
+            aria-label={`Increase quantity of ${item.name}`}
             disabled={item.quantity >= (item.maxQuantity ?? MAX_LINE_QUANTITY)}
             onClick={() => updateQuantity(item.productId, item.quantity + 1)}
             className="flex h-7 w-7 items-center justify-center rounded-md border border-border
@@ -52,6 +52,7 @@ export function CartLineItem({ item }: CartLineItemProps): ReactElement {
           </button>
           <button
             type="button"
+            aria-label={`Remove ${item.name}`}
             onClick={() => removeItem(item.productId)}
             className="ml-auto text-xs font-semibold text-danger hover:underline"
           >

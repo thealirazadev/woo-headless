@@ -5,6 +5,10 @@
 Tested end to end against a real WooCommerce 11.3 store (Docker, HTTPS, read-only key).
 
 ### Fixed
+- The screen reader announcement "Added ... to cart" was derived from the cart's last line, so it
+  also fired when a saved cart loaded on page load and named the wrong product after a line was
+  removed. It is now set only when something is added. The quantity and Remove buttons of each
+  cart line also name their product, so a list of lines no longer reads as identical buttons.
 - Pagination's disabled Previous and Next were links with `aria-disabled`, which stayed in the
   tab order and followed their href on Enter. They are now plain text.
 - The cart drawer's focus trap read its controls once, when it opened. After a line was
