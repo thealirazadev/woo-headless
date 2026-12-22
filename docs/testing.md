@@ -81,7 +81,7 @@ npm run start
 3. `npm run test:coverage` (Vitest with the coverage thresholds on `lib/`: 90% lines and statements, 85% functions, 80% branches)
 4. `npm run build`
 
-The Playwright smoke test is not part of CI; run it locally.
+A second job, `e2e`, runs the Playwright smoke test on Node.js 22: `npm ci`, `npx playwright install --with-deps chromium`, then `npm run test:e2e`, which builds the app and runs it against the mock store, so it needs no secrets.
 
 ## Before merging
 
