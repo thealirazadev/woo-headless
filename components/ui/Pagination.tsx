@@ -26,25 +26,26 @@ export function Pagination({
   const prevPage = Math.max(1, page - 1);
   const nextPage = Math.min(totalPages, page + 1);
 
+  // A disabled end is plain text: a link with aria-disabled stays in the tab order and still
+  // follows its href on Enter, since pointer-events only stops the mouse.
+  const pageLink = (label: string, target: number, disabled: boolean): ReactElement =>
+    disabled ? (
+      <span aria-disabled="true" className={`${LINK_CLASSES} opacity-50`}>
+        {label}
+      </span>
+    ) : (
+      <Link href={`${basePath}${separator}page=${target}`} className={LINK_CLASSES}>
+        {label}
+      </Link>
+    );
+
   return (
     <nav aria-label="Pagination" className="mt-8 flex items-center justify-center gap-4">
-      <Link
-        href={`${basePath}${separator}page=${prevPage}`}
-        aria-disabled={isFirst}
-        className={`${LINK_CLASSES} ${isFirst ? 'pointer-events-none opacity-50' : ''}`}
-      >
-        Previous
-      </Link>
+      {pageLink('Previous', prevPage, isFirst)}
       <span className="text-sm text-fg-muted">
         Page {page} of {totalPages}
       </span>
-      <Link
-        href={`${basePath}${separator}page=${nextPage}`}
-        aria-disabled={isLast}
-        className={`${LINK_CLASSES} ${isLast ? 'pointer-events-none opacity-50' : ''}`}
-      >
-        Next
-      </Link>
+      {pageLink('Next', nextPage, isLast)}
     </nav>
   );
 }

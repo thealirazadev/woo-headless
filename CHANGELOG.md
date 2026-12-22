@@ -5,6 +5,8 @@
 Tested end to end against a real WooCommerce 11.3 store (Docker, HTTPS, read-only key).
 
 ### Fixed
+- Pagination's disabled Previous and Next were links with `aria-disabled`, which stayed in the
+  tab order and followed their href on Enter. They are now plain text.
 - The cart drawer's focus trap read its controls once, when it opened. After a line was
   removed, the cart emptied or the saved cart loaded, Tab from the new last control (or from
   the removed line's button) moved focus to the page behind the drawer. The trap now reads the

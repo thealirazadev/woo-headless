@@ -11,11 +11,13 @@ describe('Pagination', () => {
   it('disables Previous on the first page', () => {
     render(<Pagination page={1} totalPages={3} basePath="/" />);
     expect(screen.getByText('Previous')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByRole('link', { name: 'Previous' })).not.toBeInTheDocument();
   });
 
   it('disables Next on the last page', () => {
     render(<Pagination page={3} totalPages={3} basePath="/" />);
     expect(screen.getByText('Next')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByRole('link', { name: 'Next' })).not.toBeInTheDocument();
   });
 
   it('links to the previous and next pages', () => {
