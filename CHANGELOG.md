@@ -5,6 +5,10 @@
 Tested end to end against a real WooCommerce 11.3 store (Docker, HTTPS, read-only key).
 
 ### Fixed
+- The cart drawer's focus trap read its controls once, when it opened. After a line was
+  removed, the cart emptied or the saved cart loaded, Tab from the new last control (or from
+  the removed line's button) moved focus to the page behind the drawer. The trap now reads the
+  controls on every Tab and brings focus back inside when it has left.
 - A product added to the cart while a cart re-check was still waiting for the store was
   removed as "no longer available", because the store's answer did not mention it. Only the
   lines the re-check asked about are changed now.

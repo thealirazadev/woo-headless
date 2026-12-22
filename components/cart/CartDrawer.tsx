@@ -29,21 +29,29 @@ export function CartDrawer({ storeBaseUrl }: CartDrawerProps): ReactElement | nu
     if (!isOpen) return undefined;
 
     triggerRef.current = document.activeElement;
-    const panel = panelRef.current;
-    const focusable = panel?.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    );
-    focusable?.[0]?.focus();
+    // Read on every Tab, not once on open: lines are removed, the cart can empty, and the
+    // persisted cart can hydrate while the drawer is open, which changes the last control.
+    const focusableControls = (): NodeListOf<HTMLElement> | undefined =>
+      panelRef.current?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+    focusableControls()?.[0]?.focus();
 
     function onKeyDown(event: KeyboardEvent): void {
       if (event.key === 'Escape') {
         closeDrawer();
         return;
       }
-      if (event.key !== 'Tab' || !focusable || focusable.length === 0) return;
+      if (event.key !== 'Tab') return;
+      const focusable = focusableControls();
+      if (!focusable || focusable.length === 0) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      // Focus was on a control that is gone (a removed line's button): bring it back inside.
+      if (!panelRef.current?.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      } else if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last?.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
