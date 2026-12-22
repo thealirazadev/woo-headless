@@ -49,7 +49,9 @@ jobs:
   # The Playwright smoke test (tests/e2e) runs a production build against
   # tests/e2e/mock-store-server.mjs, so it needs no store credentials.
   e2e:
-    runs-on: ubuntu-latest
+    # Pinned because the locked Playwright release has no Chromium build for
+    # ubuntu-latest (26.04) yet; move it forward when Playwright is upgraded.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
