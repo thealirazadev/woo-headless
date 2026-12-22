@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       matrix:
-        node: [20, 22]
+        node: [22, 24]
     env:
       WOOCOMMERCE_STORE_URL: https://store.example.com
       WOOCOMMERCE_CONSUMER_KEY: ck_0000000000000000000000000000000000000000

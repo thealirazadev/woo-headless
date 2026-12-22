@@ -74,7 +74,7 @@ npm run start
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push to `main` and every pull request targeting `main`, as a matrix over Node.js 20 and 22 on Ubuntu. Placeholder `WOOCOMMERCE_*` and `NEXT_PUBLIC_STORE_NAME` values are set in the job environment because the build reads them. Steps:
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request targeting `main`, as a matrix over Node.js 22 and 24 on Ubuntu. Placeholder `WOOCOMMERCE_*` and `NEXT_PUBLIC_STORE_NAME` values are set in the job environment because the build reads them. Steps:
 
 1. `npm ci`
 2. `npm run lint`

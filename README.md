@@ -29,7 +29,7 @@ A headless storefront that presents an existing WooCommerce store's catalog thro
 
 ## Prerequisites
 
-- Node.js 20.x or later
+- Node.js 22.x or later (Node.js 20 reached end of life in April 2026)
 - A running WooCommerce store (WordPress + WooCommerce) reachable over HTTPS. The checkout handoff needs a WooCommerce version that provides `/checkout-link/` (tested on 11.3).
 - WooCommerce REST API keys (a read-only consumer key and consumer secret), created under WooCommerce > Settings > Advanced > REST API
 - The store must have at least one published product and one category to see meaningful data
